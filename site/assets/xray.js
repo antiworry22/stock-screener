@@ -65,7 +65,8 @@ function xrStock(s, cfg) {
   const chg = lv ? lv.chg : s.chg, c = C[i];
   const warn = chg != null && chg >= 25 ? '상한가 근처 — 남은 폭이 작아 추격 주의' : chg != null && chg <= 0 ? '오늘 음봉·하락 — 세력 이탈 가능성' : null;
   const plan = { entry: c, stop: Math.round(Math.max(c * 0.97, O[i] < c ? O[i] : 0)), t1: Math.round(c * 1.05), t2: Math.round(c * 1.07), mStop: Math.round(c * 0.93), mT: Math.round(c * 1.15) };
-  return { s, c, chg, spike, spikeAt: i - spikeAt, tvProj, med, pmax, mul, pmul, quiet, spikeOk, big, bigs, ratio, est, man, str, strOk, pos, bull, score, vd, vt, warn, plan, intr: !!lv };
+  const met = (strOk ? 1 : 0) + (quiet ? 1 : 0) + (spikeOk ? 1 : 0), rec = vd !== 'used' && spike >= 200 && mul != null && mul >= 3 && (chg == null || chg > 0) && met >= 1;
+  return { met, rec, s, c, chg, spike, spikeAt: i - spikeAt, tvProj, med, pmax, mul, pmul, quiet, spikeOk, big, bigs, ratio, est, man, str, strOk, pos, bull, score, vd, vt, warn, plan, intr: !!lv };
 }
 
 /* 확률 검증: 「직전 62거래일 조용(최대 ≤ 중앙값×4) + 그날 거래대금이 처음으로 기준 이상 · 평소 5배↑ + 양봉·고가 근처(60%↑) 마감」 날 종가 매수 */
@@ -117,7 +118,7 @@ function xrRow(r, i) {
     <td class="mono">${xrEok(r.spike)}<small>${r.spikeAt === 0 ? (r.intr ? '오늘 지금까지' : '오늘') : r.spikeAt + '일 전'}${r.mul ? ` · 평소 ${fmt(r.mul, r.mul < 10 ? 1 : 0)}배` : ''}</small></td>
     <td>${r.quiet ? `<span class="kj-tg good">조용했음</span>` : `<span class="kj-tg">${r.pmul ? `이전 최대 ${fmt(r.pmul, 1)}배` : '–'}</span>`}<small>평소 ${xrEok(r.med)}</small></td>
     <td class="mono ${cls(r.big)}">${r.big == null ? '–' : xrEok(r.big)}${r.ratio != null ? `<small>거래대금의 ${xrP(r.ratio * 100)}</small>` : ''}</td>
-    <td class="l"><span class="kj-st ${vc}">${esc(r.vt)}</span>${r.warn ? `<small class="xr-warn">${esc(r.warn)}</small>` : ''}</td></tr>
+    <td class="l"><span class="xr-met m${r.met}">충족 ${r.met}/3</span> <span class="kj-st ${vc}">${esc(r.vt)}</span>${r.warn ? `<small class="xr-warn">${esc(r.warn)}</small>` : ''}</td></tr>
     ${op ? `<tr class="kj-open"><td colspan="9">${xrDetail(r)}</td></tr>` : ''}`;
 }
 function xrDetail(r) {
@@ -152,13 +153,14 @@ function renderXr() {
   $('#xrMeta').innerHTML = `${live ? '<span class="gov-live"></span> 장중 — ' : ''}${D.at} 계산 · ${D.rows.length}종목${D.hasFlow ? '' : ' · 투자자별 수급 불러오는 중(세력강도 추정 대기)'}`;
   const f = { mkt: $('#xrFm').value, v: $('#xrFv').value, sort: $('#xrFo').value, q: ($('#xrQ').value || '').trim() };
   let L = D.rows.filter(r => (f.mkt === 'all' || r.s.market === f.mkt) && (f.q ? (r.s.name.includes(f.q) || r.s.code.includes(f.q)) :
-    f.v === 'go' ? r.vd === 'go' : f.v === 'spike' ? (r.quiet && r.spikeOk) : f.v === 'str' ? r.strOk && r.chg > 0 : f.v === 'big' ? r.spike >= D.cfg.tv : true));
+    f.v === 'rec' ? r.rec : f.v === 'go' ? r.vd === 'go' : f.v === 'spike' ? (r.quiet && r.spikeOk) : f.v === 'str' ? r.strOk && r.chg > 0 : f.v === 'big' ? r.spike >= D.cfg.tv : true));
   const cmp = { score: (a, b) => b.score - a.score, str: (a, b) => (b.str ?? -1) - (a.str ?? -1), tv: (a, b) => b.spike - a.spike, mul: (a, b) => (b.mul || 0) - (a.mul || 0), chg: (a, b) => (b.chg || 0) - (a.chg || 0) }[f.sort];
-  L = L.sort(cmp);
+  L = f.v === 'rec' && f.sort === 'score' && !f.q ? L.sort((a, b) => b.met - a.met || b.score - a.score) : L.sort(cmp);
   const nGo = D.rows.filter(r => r.vd === 'go').length, nSp = D.rows.filter(r => r.quiet && r.spikeOk).length, nBig = D.rows.filter(r => r.spike >= D.cfg.tv).length, nUsed = D.rows.filter(r => r.vd === 'used').length;
   $('#xrCnt').innerHTML = `<div class="kj-ns"><div><small>세 조건 모두</small><b class="${nGo ? 'up' : ''}">${nGo}</b></div><div><small>3개월 조용 → 폭발</small><b>${nSp}</b></div><div><small>거래대금 ${xrEok(D.cfg.tv)}↑(최근 3일)</small><b>${nBig}</b></div><div><small>이미 터진 적 있어 제외</small><b>${nUsed}</b></div></div>`;
-  box.innerHTML = L.length ? `<div class="table-wrap"><table class="tbl kj-tb xr-tb"><thead><tr><th>#</th><th class="l">종목</th><th>현재가</th><th>X-Ray 점수</th><th>세력강도</th><th>최근 3일 최대 거래대금</th><th>직전 3개월</th><th>기관+외국인(최근일)</th><th class="l">판정</th></tr></thead><tbody>${L.slice(0, XR.n).map(xrRow).join('')}</tbody></table></div>${L.length > XR.n ? `<button class="btn ghost small mt-s" id="xrMore">더 보기 (${L.length}종목 중 ${XR.n})</button>` : ''}`
-    : `<p class="hint">조건에 맞는 종목이 없어요. ${f.v === 'go' || f.v === 'spike' ? `거래대금 기준(${xrEok(D.cfg.tv)})을 낮추거나 「보기」를 넓혀 보세요. 영상 기준 2,000억은 하루에 몇 종목만 나오는 엄격한 조건이에요.` : '필터를 넓혀 보세요.'}</p>`;
+  const recNote = f.v === 'rec' && !f.q && L.length ? `<p class="hint xr-recn">${nGo ? `영상 기준(세 조건)을 모두 채운 <b>${nGo}종목</b>이 맨 위에 있고, 그 아래는` : '오늘은 영상 기준(세 조건)을 모두 채운 종목이 없어서,'} <b>조건에 가까운 순서</b>(충족 개수 → X-Ray 점수)로 보여 줘요. 대상: 최근 3일 거래대금 200억↑ · 평소 3배↑ · 상승 중 · 이미 거래량이 터졌던 종목 제외.</p>` : '';
+  box.innerHTML = recNote + (L.length ? `<div class="table-wrap"><table class="tbl kj-tb xr-tb"><thead><tr><th>#</th><th class="l">종목</th><th>현재가</th><th>X-Ray 점수</th><th>세력강도</th><th>최근 3일 최대 거래대금</th><th>직전 3개월</th><th>기관+외국인(최근일)</th><th class="l">판정</th></tr></thead><tbody>${L.slice(0, XR.n).map(xrRow).join('')}</tbody></table></div>${L.length > XR.n ? `<button class="btn ghost small mt-s" id="xrMore">더 보기 (${L.length}종목 중 ${XR.n})</button>` : ''}`
+    : `<p class="hint">조건에 맞는 종목이 없어요. ${f.v === 'go' || f.v === 'spike' ? `거래대금 기준(${xrEok(D.cfg.tv)})을 낮추거나 「보기」를 넓혀 보세요. 영상 기준 2,000억은 하루에 몇 종목만 나오는 엄격한 조건이에요.` : '필터를 넓혀 보세요.'}</p>`);
   $$('#xrBody tr[data-xr]').forEach(tr => tr.onclick = e => { if (e.target.closest('[data-xran],[data-xrgo],.xr-man')) return; const c = tr.dataset.xr; XR.open.has(c) ? XR.open.delete(c) : XR.open.add(c); renderXr(); });
   $$('#xrBody [data-xran]').forEach(el => el.onclick = e => { e.stopPropagation(); showAnalysis(el.dataset.xran); });
   $$('#xrBody [data-xrgo]').forEach(b => b.onclick = e => { e.stopPropagation(); const c = b.dataset.c, g = b.dataset.xrgo, s = S.data.stocks.find(x => x.code === c);
