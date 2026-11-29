@@ -1346,3 +1346,7 @@ a.news-item[href]:hover{border-color:var(--accent)}
 .xr-met.m3{background:var(--up,#e11d48);color:#fff}
 .xr-met.m2{background:#f59e0b;color:#fff}
 .xr-recn{margin:0 0 6px}
+
+/* 메뉴 탭 두 줄: 버튼 수의 절반씩 두 줄로 나눠 넓은 화면은 꽉 채우고, 좁은 화면은 두 줄이 함께 옆으로 밀림 */
+.tabs{display:grid;grid-template-columns:repeat(var(--tc,15),minmax(max-content,1fr));column-gap:2px;row-gap:0}
+.tabs button{padding:9px 10px;text-align:center}
