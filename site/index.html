@@ -38,6 +38,7 @@
   <button data-tab="ov">공통 종목</button>
   <button data-tab="kjb">주도주 찾기</button>
   <button data-tab="xray">세력 추종</button>
+  <button data-tab="bet">시가·종가 베팅</button>
   <button data-tab="kc">조건검색 추천</button>
   <button data-tab="rank4">실시간 순위</button>
   <button data-tab="board">실시간 현황판</button>
@@ -155,6 +156,25 @@
     </div>
     <div id="xrBody" class="mt-s"></div>
     <h3 class="mt">확률 검증 — 이 규칙이 과거에 통했나</h3><div id="xrBtBox"></div>
+  </div>
+</section>
+
+<!-- ═══ 시가·종가 베팅 (상한가 눌림 시가베팅 + 시그널 종가베팅) ═══ -->
+<section id="tab-bet" class="tab">
+  <div class="panel">
+    <div class="ph"><h2>시가·종가 베팅 <small class="muted">ⓐ 상한가 눌림 → 3일차 시가 매수 · ⓑ 숫자 1 + 세 선 돌파 → 종가 매수</small></h2><span class="hint" id="betMeta"></span></div>
+    <div id="betPhase"></div>
+    <h3 class="mt">ⓐ 상한가 눌림 시가베팅 <small class="muted">상한가 → 다음 날 거래대금 2배↑·양봉 → 3일차 시가 매수 · 목표 +5%</small></h3>
+    <details class="kc-set"><summary>영상 핵심 원칙 7가지 (「시초가에 베팅해서 5분 안에 급등 먹고 퇴근합니다」 · 상한가 눌림매매)</summary><div id="betRulesA" class="kj-rules"></div></details>
+    <div id="betA" class="mt-s"></div>
+    <h4 class="mt">상한가 기록장 <small class="muted">— 상한가 뒤 10~20일 조정 구간 관찰(직장인·중장기용)</small></h4><div id="betRec"></div>
+    <h3 class="mt">ⓑ 시그널 종가베팅 <small class="muted">캔들 위 숫자 1 + 기준선26·TEMA20·120일선 모두 아래 → 15:20 종가 매수 → 다음 날 매도</small></h3>
+    <details class="kc-set"><summary>영상 핵심 원칙 5가지 (「종가베팅 매매법 이렇게 설정하고 내일 당장 써먹으세요」)</summary><div id="betRulesB" class="kj-rules"></div>
+      <p class="hint">숫자 1 신호식은 영상 화면에 나온 키움 수식(타점 = ma(C,120) · 공식 = TEMA(C,20) · 개발진행 = 26일 기준선 · 돌파 = crossup(개발진행, 공식) · 돌파 && C &gt; 타점)을 그대로 옮겼어요. 영상 설명(「단기 상승 전환」)과 수식 방향이 반대로 읽힐 수 있어, 아래에서 「TEMA가 기준선을 상향돌파」하는 해석으로도 바꿔 볼 수 있어요.</p></details>
+    <div class="row gap wrap kc-flt mt-s"><label class="small">숫자 1 계산 방식 <select id="betMode"><option value="a">화면 수식 그대로 — crossup(기준선, TEMA)</option><option value="b">해석 B — TEMA가 기준선을 상향돌파</option></select></label></div>
+    <div id="betB" class="mt-s"></div>
+    <h3 class="mt">확률 검증 — 두 매매법이 과거에 통했나</h3><div id="betBt"></div>
+    <p class="hint mt">두 영상의 「검색식 무료 증정」·퀴즈 이벤트와 적중률 주장(10종목 중 7~8개, 인공지능이 말한 90%)은 검증된 자료가 아니라 넣지 않았어요. 손절 −3%는 영상에 없는 사이트 기본값이에요. 투자 권유가 아니에요.</p>
   </div>
 </section>
 
@@ -685,6 +705,7 @@
 <script src="assets/overlap.js"></script>
 <script src="assets/kjb.js"></script>
 <script src="assets/xray.js"></script>
+<script src="assets/bet.js"></script>
 <script src="assets/livediff.js"></script>
 <script src="assets/holdings.js"></script>
 <script src="assets/timing.js"></script>
