@@ -1326,3 +1326,19 @@ a.news-item[href]:hover{border-color:var(--accent)}
 .kj-ns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:8px}.kj-ns div{background:var(--panel2);border-radius:8px;padding:7px 10px}.kj-ns small{display:block;font-size:11px;color:var(--muted)}.kj-ns b{font-size:16px}
 .kj-nf{margin:8px 0}.kj-nt td,.kj-nt th{font-size:12.5px}
 @media (max-width:900px){.kj-rules,.kj-mk,.kj-det{grid-template-columns:1fr}.kj-secs,.kj-bt,.kj-ns{grid-template-columns:repeat(2,minmax(0,1fr))}.kj-plan div{grid-template-columns:60px 1fr}.kj-plan small{grid-column:1/-1}}
+
+/* 세력 추종 (X-Ray) */
+.xr-note{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--panel2,rgba(127,127,127,.08));font-size:13px;line-height:1.6}
+.xr-note b:first-child{display:block;margin-bottom:2px}
+.xr-bar{position:relative;display:inline-block;width:86px;height:18px;border-radius:9px;background:rgba(127,127,127,.15);overflow:hidden;vertical-align:middle}
+.xr-bar i{position:absolute;left:0;top:0;bottom:0;background:rgba(127,127,127,.45)}
+.xr-bar.md i{background:#f59e0b}
+.xr-bar.hi i{background:var(--up,#e11d48)}
+.xr-bar b{position:relative;display:block;text-align:center;font-size:12px;line-height:18px}
+.xr-cks{display:flex;flex-direction:column;gap:6px}
+.xr-ck{font-size:13px;padding:5px 8px;border-radius:8px}
+.xr-ck.ok{background:rgba(22,163,74,.12);color:#15803d}
+.xr-ck.no{background:rgba(127,127,127,.1);color:var(--muted,#6b7280)}
+.xr-warn{display:block;color:#d97706;margin-top:2px}
+.xr-man{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.xr-tb td small{display:block}

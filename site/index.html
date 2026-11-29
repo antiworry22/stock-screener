@@ -37,6 +37,7 @@
   <button data-tab="dash" class="on">대시보드</button>
   <button data-tab="ov">공통 종목</button>
   <button data-tab="kjb">주도주 찾기</button>
+  <button data-tab="xray">세력 추종</button>
   <button data-tab="kc">조건검색 추천</button>
   <button data-tab="rank4">실시간 순위</button>
   <button data-tab="board">실시간 현황판</button>
@@ -133,6 +134,26 @@
     <div id="kjBody" class="mt-s"></div>
     <h3 class="mt">④ 확률 검증 — 승률 60% 이상일 때만</h3><div id="kjBtBox"></div>
     <h3 class="mt">⑤ 투자 노트 — 실력인지 지수 덕인지</h3><div id="kjNote"></div>
+  </div>
+</section>
+
+<!-- ═══ 세력 추종 (호가창 X-Ray 매매법) ═══ -->
+<section id="tab-xray" class="tab">
+  <div class="panel">
+    <div class="ph"><h2>세력 추종 <small class="muted">호가창 X-Ray 매매법 — 세력강도 100% + 3개월 조용하다 거래대금 2,000억 폭발</small></h2><span class="hint" id="xrMeta"></span></div>
+    <details class="kc-set"><summary>영상 핵심 원칙 8가지 (「호가창 매매법 3가지」 · 키움 X-Ray 잔량분석)</summary><div id="xrRules" class="kj-rules"></div>
+      <p class="hint">보내 주신 영상(19분)을 받아쓰기해 정리했어요. 영상에서 예고만 한 「검색식」과 「매수 시점」(2탄)은 아직 내용이 없어서 넣지 않았고, 퀴즈 이벤트의 적중률 주장(10종목 중 7~8개 상승)은 검증된 자료가 아니라 제외했어요. 투자 권유가 아니에요.</p></details>
+    <div class="xr-note"><b>세력강도는 이렇게 계산해요</b> 키움 [1400] X-Ray의 「세력강도」는 증권사 고유 지표라 그대로 받을 수 없어요. 그래서 <b>기관+외국인 순매수가 거래대금에서 차지하는 비중(55) · 최근 3일 순매수 연속성(25) · 양봉·고가 근처 마감(20)</b>으로 0~100 추정치를 만들고, 키움에서 본 값을 종목을 펼쳐 직접 넣으면 그 값을 우선 써요. 큰손 개인·사모 자금은 기관·외국인 통계에 안 잡혀서 추정이 낮게 나올 수 있어요.</div>
+    <details class="kc-set mt-s"><summary>기준 바꾸기</summary><div id="xrCfg" class="row gap wrap"></div></details>
+    <div id="xrCnt" class="mt-s"></div>
+    <div class="row gap wrap kc-flt mt-s">
+      <label class="small">시장 <select id="xrFm"><option value="all">코스피+코스닥</option><option value="KOSPI">코스피</option><option value="KOSDAQ">코스닥</option></select></label>
+      <label class="small">보기 <select id="xrFv"><option value="spike">3개월 조용 → 거래대금 폭발</option><option value="go">세 조건 모두(진입 후보)</option><option value="big">거래대금 기준 이상 전부</option><option value="str">세력강도 높음 + 오늘 상승</option><option value="all">전체</option></select></label>
+      <label class="small">정렬 <select id="xrFo"><option value="score">X-Ray 점수</option><option value="str">세력강도</option><option value="tv">거래대금</option><option value="mul">평소 대비 배수</option><option value="chg">오늘 등락</option></select></label>
+      <input id="xrQ" class="inp" placeholder="종목 찾기(조건과 관계없이)" style="max-width:220px" aria-label="종목 찾기">
+    </div>
+    <div id="xrBody" class="mt-s"></div>
+    <h3 class="mt">확률 검증 — 이 규칙이 과거에 통했나</h3><div id="xrBtBox"></div>
   </div>
 </section>
 
@@ -662,6 +683,7 @@
 <script src="assets/kcond.js"></script>
 <script src="assets/overlap.js"></script>
 <script src="assets/kjb.js"></script>
+<script src="assets/xray.js"></script>
 <script src="assets/livediff.js"></script>
 <script src="assets/holdings.js"></script>
 <script src="assets/timing.js"></script>
