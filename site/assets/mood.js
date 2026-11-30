@@ -38,7 +38,12 @@ function mdQuote(m) {
   if (L && L.q && L.q.price) return { ...L.q, src: '실시간', at: MOOD.q.at, min: L.min || null, br: L.br || null };
   const U = typeof MKT !== 'undefined' && MKT.d && MKT.d.us && MKT.d.us[m];
   const ci = S.data && S.data.cl_index && S.data.cl_index[MD_NM[m]];
-  if (U && U.v) return { price: U.v, pct: U.chg, chg: U.prev ? U.v - U.prev : null, src: '15분 자료', at: U.t };
+  if (U && U.v) {
+    const B = MOOD.bars && MOOD.bars[m], day = String(U.t || '').slice(0, 10);
+    if (B && B.d && B.c && day) { let k = B.d.length - 1; while (k >= 0 && B.d[k] >= day) k--; const pc = k >= 0 ? B.c[k] : null;
+      if (pc) return { price: U.v, pct: (U.v / pc - 1) * 100, chg: U.v - pc, src: '15분 자료', at: U.t }; }
+    return { price: U.v, pct: U.chg, chg: U.prev ? U.v - U.prev : null, src: '15분 자료', at: U.t };
+  }
   if (ci && ci.c) return { price: ci.c, pct: ci.chg, src: '차트 자료', at: typeof CLX !== 'undefined' && CLX.live ? CLX.live.meta.time : '' };
   const M = S.data && S.data.macro && S.data.macro[m.toLowerCase()];
   return M ? { price: M.v, pct: M.chg, src: '아침 자료', at: M.date } : null;
