@@ -216,12 +216,16 @@
     <div class="row gap wrap mt-s rpl-ctl">
       <button class="btn ghost small" id="rplStart" title="처음으로">⏮</button><button class="btn ghost small" id="rplPrev" title="한 봉 뒤로">◀</button><button class="btn primary small" id="rplPlay">▶ 재생</button><button class="btn ghost small" id="rplNext" title="한 봉 앞으로">▶</button><button class="btn ghost small" id="rplEnd" title="끝으로">⏭</button>
       <label class="small">속도 <select id="rplSpeed"><option value="1">느리게</option><option value="2" selected>보통</option><option value="3">빠르게</option><option value="4">매우 빠르게</option></select></label>
-      <label class="small">기간 <select id="rplRange"></select></label>
       <label class="small">차트 <select id="rplType"><option value="candle">막대(캔들)</option><option value="line">선</option></select></label>
       <label class="small">화면 봉 수 <select id="rplWin"><option value="40">40</option><option value="80" selected>80</option><option value="150">150</option><option value="all">전부</option></select></label>
       <label class="small">매물대 <select id="rplVpm"><option value="win">화면에 보이는 봉</option><option value="all">처음부터 지금까지</option></select></label>
       <label class="small"><input type="checkbox" id="rplMa" checked> 이동평균(5·20)</label>
+      <label class="small"><input type="checkbox" id="rplVpo"> 매물대 차트에 겹쳐 보기(캔들)</label>
     </div>
+    <div class="row gap wrap mt-s rpl-per"><label class="small">기간 <select id="rplRange"></select></label>
+      <label class="small">시작 <input type="date" id="rplFrom" class="inp"></label><span class="muted">~</span><label class="small">끝 <input type="date" id="rplTo" class="inp"></label>
+      <span class="row gap wrap"><button class="chip" data-rplq="5d">5일</button><button class="chip" data-rplq="1">1개월</button><button class="chip" data-rplq="3">3개월</button><button class="chip" data-rplq="ytd">올해</button><button class="chip" data-rplq="12">1년</button></span>
+      <span class="hint" id="rplRangeHint"></span></div>
     <input type="range" id="rplPos" class="rpl-pos" min="0" max="0" value="0" aria-label="재생 위치">
     <div class="rpl-wrap"><canvas id="rplCv" aria-label="리플레이 차트"></canvas></div>
     <div id="rplInfo" class="rpl-info"></div>

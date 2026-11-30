@@ -93,9 +93,16 @@ function rplDraw() {
   const vx0 = W - vpW + 2, vmax = vpW - 6;
   for (let k = 0; k < P.nb; k++) { const y0 = Y(P.lo + (k + 1) * P.bin), y1 = Y(P.lo + k * P.bin), hgt = Math.max(1, y1 - y0 - 1), wu = P.up[k] / P.mx * vmax, wd = P.dn[k] / P.mx * vmax;
     x.globalAlpha = k === P.poc ? 0.85 : 0.45; x.fillStyle = C.up; x.fillRect(vx0, y0, wu, hgt); x.fillStyle = C.dn; x.fillRect(vx0 + wu, y0, wd, hgt); }
+  // 선 차트(또는 「겹쳐 보기」): 매물대를 차트 안에 가로 막대로 겹쳐 그림 — 왼쪽에서 오른쪽으로, 가장 두꺼운 곳이 화면 폭의 40%
+  if (RPL.type === 'line' || RPL.vpOver) {
+    const ow = (W - pL - pR) * 0.4, avg = P.all / P.nb, top4 = P.tot.map((t, k) => [t, k]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(z => z[1]);
+    for (let k = 0; k < P.nb; k++) { const y0 = Y(P.lo + (k + 1) * P.bin), y1 = Y(P.lo + k * P.bin), hgt = Math.max(1, y1 - y0 - 1), wu = P.up[k] / P.mx * ow, wd = P.dn[k] / P.mx * ow, thick = P.tot[k] >= avg * 1.3;
+      x.globalAlpha = k === P.poc ? 0.32 : thick ? 0.22 : 0.12; x.fillStyle = C.up; x.fillRect(pL, y0, wu, hgt); x.fillStyle = C.dn; x.fillRect(pL + wu, y0, wd, hgt);
+      if (top4.includes(k) && k !== P.poc && hgt >= 8) { x.globalAlpha = 0.8; x.fillStyle = C.mut; x.fillText(`${fmt(Math.round(P.price(k)))} · ${fmt(P.tot[k] / P.all * 100, 0)}%`, pL + wu + wd + 4, y0 + hgt / 2 + 4); } }
+  }
   x.globalAlpha = 1; const pocY = Y(P.price(P.poc));
   x.setLineDash([4, 3]); x.strokeStyle = C.warn; x.beginPath(); x.moveTo(pL, pocY); x.lineTo(W - vpW, pocY); x.stroke(); x.setLineDash([]);
-  x.fillStyle = C.warn; x.fillText('최대 매물대', pL + 4, pocY - 4);
+  x.fillStyle = C.warn; x.fillText(`최대 매물대 ${fmt(Math.round(P.price(P.poc)))}원`, pL + 4, pocY - 4);
   // 이동평균
   const ma = (k, p) => { const g = all.indexOf(V[k]); if (g - p + 1 < 0) return null; let t = 0; for (let j = g - p + 1; j <= g; j++) t += all[j].c; return t / p; };
   // 봉
@@ -125,7 +132,7 @@ function rplInfo(all, P, L) {
   const n = all.length, prev = n > 1 ? all[n - 2] : null, chg = prev ? (L.c / prev.c - 1) * 100 : null, vchg = prev && prev.v ? (L.v / prev.v - 1) * 100 : null;
   const av = all.slice(Math.max(0, n - 21), n - 1), vavg = av.length ? av.reduce((p, q) => p + q.v, 0) / av.length : null;
   const px = L.c, above = [], below = [];
-  for (let k = 0; k < P.nb; k++) { const p = P.price(k), sh = P.tot[k] / P.all * 100; if (sh < 100 / P.nb * 1.3) continue; (p > px ? above : below).push({ p, sh }); }
+  for (let k = 0; k < P.nb; k++) { const p = P.price(k), sh = P.tot[k] / P.all * 100; if (sh < 100 / P.nb * 1.3) continue; if (p > px * 1.01) above.push({ p, sh }); else if (p < px * 0.99) below.push({ p, sh }); }
   above.sort((a, b) => a.p - b.p); below.sort((a, b) => b.p - a.p);
   const B = rplIsMin(RPL.tf) ? RPL.base.min : RPL.base.day, pct = RPL.i1 > RPL.i0 ? (RPL.cur - RPL.i0) / (RPL.i1 - RPL.i0) * 100 : 100;
   $('#rplInfo').innerHTML = `<div class="rpl-now"><b>${esc(rplLabel(L.k, RPL.tf))}</b>${RPL.cur < RPL.i1 ? '<span class="rpl-forming">봉 만드는 중</span>' : ''}
@@ -183,23 +190,26 @@ function rplJumpBar(dir) {   // 한 봉 앞/뒤: 지금 봉의 끝으로
   const B = rplIsMin(RPL.tf) ? RPL.base.min : RPL.base.day, A = rplAgg(B, RPL.i0, RPL.i1, RPL.tf); let j = A.findIndex(b => RPL.cur >= b.i0 && RPL.cur <= b.i1);
   j = Math.max(0, Math.min(A.length - 1, j + dir)); RPL.cur = A[j].i1; rplDraw();
 }
+const rplD2i = d => d ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : '';   // 20261130 → 2026-11-30
+const rplI2d = v => String(v || '').replace(/-/g, '');
 function rplRange() {
   const B = rplIsMin(RPL.tf) ? RPL.base.min : RPL.base.day; if (!B || !B.length) return;
-  const sel = $('#rplRange'), v = sel ? sel.value : 'all';
-  if (rplIsMin(RPL.tf)) {
-    const ds = [...new Set(B.map(x => x.d))]; let from = ds[0];
-    if (v !== 'all') from = ds[Math.max(0, ds.length - +v)];
-    RPL.i0 = B.findIndex(x => x.d >= from); RPL.i1 = B.length - 1;
-  } else {
-    const last = B[B.length - 1].d, dt = new Date(`${last.slice(0, 4)}-${last.slice(4, 6)}-${last.slice(6, 8)}T00:00:00Z`);
-    if (v !== 'all') dt.setUTCMonth(dt.getUTCMonth() - +v); const from = v === 'all' ? '0' : dt.toISOString().slice(0, 10).replace(/-/g, '');
-    RPL.i0 = Math.max(0, B.findIndex(x => x.d >= from)); RPL.i1 = B.length - 1;
-  }
+  const sel = $('#rplRange'), v = sel ? sel.value : 'all', first = B[0].d, last = B[B.length - 1].d;
+  let from = first, to = last;
+  if (v === 'custom') { from = rplI2d($('#rplFrom').value) || first; to = rplI2d($('#rplTo').value) || last; if (from > to) [from, to] = [to, from]; }
+  else if (rplIsMin(RPL.tf)) { const ds = [...new Set(B.map(x => x.d))]; if (v !== 'all') from = ds[Math.max(0, ds.length - +v)]; }
+  else if (v !== 'all') { const dt = new Date(`${rplD2i(last)}T00:00:00Z`); dt.setUTCMonth(dt.getUTCMonth() - +v); from = dt.toISOString().slice(0, 10).replace(/-/g, ''); }
+  let i0 = B.findIndex(x => x.d >= from), i1 = -1; for (let k = B.length - 1; k >= 0; k--) if (B[k].d <= to) { i1 = k; break; }
+  if (i0 < 0 || i1 < 0 || i1 < i0) { i0 = 0; i1 = B.length - 1; const h = $('#rplRangeHint'); if (h) h.textContent = '그 기간에는 자료가 없어 전체를 보여 줘요'; }
+  else { const h = $('#rplRangeHint'); if (h) h.textContent = `${rplD2i(B[i0].d)} ~ ${rplD2i(B[i1].d)}`; }
+  RPL.i0 = i0; RPL.i1 = i1;
+  const f = $('#rplFrom'), t = $('#rplTo');
+  if (f && t) { f.min = t.min = rplD2i(first); f.max = t.max = rplD2i(last); if (v !== 'custom') { f.value = rplD2i(B[i0].d); t.value = rplD2i(B[i1].d); } }
 }
 function rplRangeOpts() {
   const sel = $('#rplRange'); if (!sel) return; const B = rplIsMin(RPL.tf) ? RPL.base.min : RPL.base.day;
-  if (rplIsMin(RPL.tf)) { const nd = B ? new Set(B.map(x => x.d)).size : 0; sel.innerHTML = [1, 2, 3, 5, 10].filter(k => k < nd).map(k => `<option value="${k}">최근 ${k}거래일</option>`).join('') + `<option value="all" selected>받은 전체(${nd}거래일)</option>`; }
-  else sel.innerHTML = [[3, '최근 3개월'], [6, '최근 6개월'], [12, '최근 1년'], [36, '최근 3년'], ['all', '받은 전체']].map(([k, t]) => `<option value="${k}" ${String(k) === (RPL.tf === 'D' ? '6' : RPL.tf === 'W' ? '36' : 'all') ? 'selected' : ''}>${t}</option>`).join('');
+  if (rplIsMin(RPL.tf)) { const nd = B ? new Set(B.map(x => x.d)).size : 0; sel.innerHTML = [1, 2, 3, 5, 10].filter(k => k < nd).map(k => `<option value="${k}">최근 ${k}거래일</option>`).join('') + `<option value="all" selected>받은 전체(${nd}거래일)</option><option value="custom">직접 설정(시작~끝 날짜)</option>`; }
+  else sel.innerHTML = [[3, '최근 3개월'], [6, '최근 6개월'], [12, '최근 1년'], [36, '최근 3년'], [60, '최근 5년'], ['all', '받은 전체'], ['custom', '직접 설정(시작~끝 날짜)']].map(([k, t]) => `<option value="${k}" ${String(k) === (RPL.tf === 'D' ? '6' : RPL.tf === 'W' ? '36' : 'all') ? 'selected' : ''}>${t}</option>`).join('');
 }
 async function rplEnsure() {
   const kind = rplIsMin(RPL.tf) ? 'min' : 'day'; if (RPL.base[kind] || !RPL.code) return;
@@ -236,7 +246,12 @@ function initReplay() {
   $('#rplWin').onchange = e => { RPL.win = e.target.value; rplDraw(); };
   $('#rplVpm').onchange = e => { RPL.vpMode = e.target.value; rplDraw(); };
   $('#rplMa').onchange = e => { RPL.ma = e.target.checked; rplDraw(); };
+  const ov = $('#rplVpo'); if (ov) ov.onchange = e => { RPL.vpOver = e.target.checked; rplDraw(); };
   $('#rplRange').onchange = () => { rplPause(); rplRange(); RPL.cur = RPL.i1; rplDraw(); rplPattern(); };
+  ['rplFrom', 'rplTo'].forEach(id => { const el = $('#' + id); if (el) el.onchange = () => { const sel = $('#rplRange'); if (sel) sel.value = 'custom'; rplPause(); rplRange(); RPL.cur = RPL.i1; rplDraw(); rplPattern(); }; });
+  $$('[data-rplq]').forEach(b => b.onclick = () => { const B = rplIsMin(RPL.tf) ? RPL.base.min : RPL.base.day; if (!B || !B.length) return; const last = B[B.length - 1].d, dt = new Date(`${rplD2i(last)}T00:00:00Z`), q = b.dataset.rplq;
+    if (q === 'ytd') dt.setUTCMonth(0, 1); else if (q.endsWith('d')) { const ds = [...new Set(B.map(x => x.d))]; const k = Math.max(0, ds.length - +q.slice(0, -1)); $('#rplFrom').value = rplD2i(ds[k]); $('#rplTo').value = rplD2i(last); $('#rplRange').value = 'custom'; rplPause(); rplRange(); RPL.cur = RPL.i1; rplDraw(); rplPattern(); return; } else dt.setUTCMonth(dt.getUTCMonth() - +q);
+    $('#rplFrom').value = dt.toISOString().slice(0, 10); $('#rplTo').value = rplD2i(last); $('#rplRange').value = 'custom'; rplPause(); rplRange(); RPL.cur = RPL.i1; rplDraw(); rplPattern(); });
   $('#rplPos').oninput = e => { rplPause(); RPL.cur = +e.target.value; rplDraw(); };
   window.addEventListener('resize', () => { if ($('#tab-replay') && $('#tab-replay').classList.contains('on')) rplDraw(); });
   const tb = $('button[data-tab="replay"]'); if (tb) tb.addEventListener('click', () => { setTimeout(() => { if (!RPL.code) { let c = null; try { c = store.get('rplLast', null); } catch (e) { } rplOpen(c || '005930'); } else rplDraw(); }, 30); });
