@@ -36,9 +36,11 @@
 <nav class="tabs" id="tabs">
   <button data-tab="dash" class="on">대시보드</button>
   <button data-tab="ov">공통 종목</button>
+  <button data-tab="fuse3">융합 전략</button>
   <button data-tab="kjb">주도주 찾기</button>
   <button data-tab="xray">세력 추종</button>
   <button data-tab="bet">시가·종가 베팅</button>
+  <button data-tab="replay">차트 리플레이</button>
   <button data-tab="kc">조건검색 추천</button>
   <button data-tab="rank4">실시간 순위</button>
   <button data-tab="board">실시간 현황판</button>
@@ -175,6 +177,56 @@
     <div id="betB" class="mt-s"></div>
     <h3 class="mt">확률 검증 — 두 매매법이 과거에 통했나</h3><div id="betBt"></div>
     <p class="hint mt">두 영상의 「검색식 무료 증정」·퀴즈 이벤트와 적중률 주장(10종목 중 7~8개, 인공지능이 말한 90%)은 검증된 자료가 아니라 넣지 않았어요. 손절 −3%는 영상에 없는 사이트 기본값이에요. 투자 권유가 아니에요.</p>
+  </div>
+</section>
+
+<!-- ═══ 융합 전략 (주도주 찾기 × 세력 추종 × 조건검색 추천) ═══ -->
+<section id="tab-fuse3" class="tab">
+  <div class="panel">
+    <div class="ph"><h2>융합 전략 <small class="muted">주도주(무엇을) × 세력(누가) × 조건검색(언제) — 세 기능의 논리를 하나로</small></h2><span class="hint" id="fsMeta"></span></div>
+    <details class="kc-set"><summary>세 기능을 이렇게 합쳤어요</summary><div class="kj-rules">
+      <div class="kj-rule"><b>1. 주도주 찾기 = 무엇을 살까 (40%)</b><p>지수보다 강한 종목 · 지수 하락일에도 오른 종목 · 지수보다 먼저 고점 돌파 · 거래대금 1,000억↑·의미 있는 양봉·재무로 고른 대장주. 매수 타이밍(20일선 눌림)과 손절(−5%)도 여기서 가져와요.</p></div>
+      <div class="kj-rule"><b>2. 세력 추종 = 누가 사고 있나 (30%)</b><p>기관+외국인 순매수 비중으로 만든 세력강도, 3개월 조용하다 터진 거래대금. 「돈이 실제로 들어오는지」 확인하는 역할이에요. 이미 거래량이 터졌던 종목은 감점해요.</p></div>
+      <div class="kj-rule"><b>3. 조건검색 추천 = 언제 들어갈까 (30%)</b><p>키움 조건식 A~H(5일선 돌파·+5%·거래량 증가 등)와 과거 성적으로 매긴 가능성 점수. 오늘 단기 돌파 신호가 났는지 알려줘요.</p></div>
+      <div class="kj-rule"><b>4. 합의할수록 믿고, 어긋나면 기다린다</b><p>세 기능이 모두 고르면 +10점, 두 곳이면 +5점. 강한 종목이라도 20일선 위로 많이 떠 있으면 「과열 — 눌림 대기」, 조건 신호와 수급이 같이 나오면 「돌파 초기 — 1/3만 먼저」, 20일선에 내려와 수급이 받쳐 주면 「눌림 매수」예요.</p></div>
+      <div class="kj-rule"><b>5. 비중은 합의 수로</b><p>3곳 합의 = 정해 둔 1회 비중의 100%, 2곳 = 절반, 1곳 = 1/4 또는 관찰. 지수가 하락 추세면 다시 절반으로 줄여요.</p></div>
+      <div class="kj-rule"><b>6. 매물대로 목표를 다듬는다</b><p>최근 120거래일 가격대별 거래량(매물대)을 보고, 1차 목표 전에 두꺼운 매물이 있으면 그 근처에서 일부 정리해요.</p></div>
+    </div><p class="hint">세 기능은 각자 과거 검증(조건검색 성적·세력 추종 확률 검증·주도주 규칙 검증)을 갖고 있지만, 합친 규칙 자체의 과거 성적은 아직 쌓이지 않았어요. 투자 권유가 아니에요.</p></details>
+    <div id="fsMkt" class="mt-s"></div>
+    <div id="fsCommon"></div>
+    <h3 class="mt">행동판 — 지금 무엇을 할까</h3>
+    <div id="fsActs"></div>
+    <div class="row gap wrap kc-flt mt-s">
+      <label class="small">행동 <select id="fsFa"><option value="all">전체(제외 빼고)</option><option value="pull">눌림 매수 — 지금 구간</option><option value="brk">돌파 초기 — 소액 선진입</option><option value="hot">과열 — 눌림 대기</option><option value="near">눌림 진행 — 접근 대기</option><option value="watch">관찰</option><option value="avoid">제외</option></select></label>
+      <label class="small">합의 <select id="fsFg"><option value="1">1곳 이상</option><option value="2">2곳 이상</option><option value="3">3곳 모두</option></select></label>
+      <label class="small">시장 <select id="fsFm"><option value="all">코스피+코스닥</option><option value="KOSPI">코스피</option><option value="KOSDAQ">코스닥</option></select></label>
+      <label class="small">정렬 <select id="fsFo"><option value="ag">합의 수 → 융합 점수</option><option value="sc">융합 점수</option></select></label>
+      <input id="fsQ" class="inp" placeholder="종목 찾기(조건과 관계없이)" style="max-width:220px" aria-label="종목 찾기">
+    </div>
+    <div id="fsBody" class="mt-s"></div>
+  </div>
+</section>
+
+<!-- ═══ 차트 리플레이 (분·일·주·월 재생 + 거래량 + 매물대 + 시간대별 패턴) ═══ -->
+<section id="tab-replay" class="tab">
+  <div class="panel">
+    <div class="ph"><h2>차트 리플레이 <small class="muted" id="rplTitle"></small></h2><span class="hint" id="rplProg"></span></div>
+    <div class="row gap wrap"><input id="rplQ" class="inp" list="rplList" placeholder="종목 이름 또는 코드" style="max-width:240px" aria-label="종목 검색"><datalist id="rplList"></datalist><button class="btn primary small" id="rplGo">불러오기</button>
+      <div class="row gap wrap" id="rplTfs"></div></div>
+    <div class="row gap wrap mt-s rpl-ctl">
+      <button class="btn ghost small" id="rplStart" title="처음으로">⏮</button><button class="btn ghost small" id="rplPrev" title="한 봉 뒤로">◀</button><button class="btn primary small" id="rplPlay">▶ 재생</button><button class="btn ghost small" id="rplNext" title="한 봉 앞으로">▶</button><button class="btn ghost small" id="rplEnd" title="끝으로">⏭</button>
+      <label class="small">속도 <select id="rplSpeed"><option value="1">느리게</option><option value="2" selected>보통</option><option value="3">빠르게</option><option value="4">매우 빠르게</option></select></label>
+      <label class="small">기간 <select id="rplRange"></select></label>
+      <label class="small">차트 <select id="rplType"><option value="candle">막대(캔들)</option><option value="line">선</option></select></label>
+      <label class="small">화면 봉 수 <select id="rplWin"><option value="40">40</option><option value="80" selected>80</option><option value="150">150</option><option value="all">전부</option></select></label>
+      <label class="small">매물대 <select id="rplVpm"><option value="win">화면에 보이는 봉</option><option value="all">처음부터 지금까지</option></select></label>
+      <label class="small"><input type="checkbox" id="rplMa" checked> 이동평균(5·20)</label>
+    </div>
+    <input type="range" id="rplPos" class="rpl-pos" min="0" max="0" value="0" aria-label="재생 위치">
+    <div class="rpl-wrap"><canvas id="rplCv" aria-label="리플레이 차트"></canvas></div>
+    <div id="rplInfo" class="rpl-info"></div>
+    <div id="rplPat"></div>
+    <p class="hint mt">분 단위는 1분봉을 5·10·30·60분으로 묶어요(받을 수 있는 최근 거래일만큼). 일·주·월은 일봉(최대 약 10년)을 묶어요. 재생하면 지금 봉이 1분(또는 하루)씩 실제처럼 만들어지고, 거래량 위 ▲는 최근 20봉 평균의 2배 이상 급증한 봉이에요.</p>
   </div>
 </section>
 
@@ -706,6 +758,8 @@
 <script src="assets/kjb.js"></script>
 <script src="assets/xray.js"></script>
 <script src="assets/bet.js"></script>
+<script src="assets/fuse3.js"></script>
+<script src="assets/replay.js"></script>
 <script src="assets/livediff.js"></script>
 <script src="assets/holdings.js"></script>
 <script src="assets/timing.js"></script>

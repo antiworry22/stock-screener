@@ -159,11 +159,12 @@ function kjbIdxRet(m, d0, d1) { const f = typeof MOOD !== 'undefined' && MOOD.ba
 /* 전체 계산 */
 function kjbCompute() {
   if (!S.data) return null;
-  const mk = kjbMarket(), asof = S.data.meta.asof, rows = [];
-  S.data.stocks.forEach(s => { const M = mk[s.market]; if (!M) return; try { const r = kjbStock(s, M.I, asof); if (r) rows.push(r); } catch (e) {} });
+  const asof = S.data.meta.asof, rows = [];
   let dd = asof; S.data.stocks.forEach(s => { const d = (s._vlive && s._vlive.d) || (s._live && s._live.d); if (d && d > dd) dd = d; });
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   KJB.dw = dd === today ? '오늘' : `${+dd.slice(5, 7)}/${+dd.slice(8, 10)}`; KJB.dd = dd;
+  const mk = kjbMarket();
+  S.data.stocks.forEach(s => { const M = mk[s.market]; if (!M) return; try { const r = kjbStock(s, M.I, asof); if (r) rows.push(r); } catch (e) {} });
   KJB.last = { mk, rows, dd, secs: kjbSectors(rows), at: new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16) }; KJB.lt = Date.now();
   return KJB.last;
 }

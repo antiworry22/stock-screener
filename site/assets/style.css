@@ -1360,3 +1360,41 @@ tr.bx-ok td{background:rgba(22,163,74,.06)}
 .bx-rec small{font-size:11.5px;color:var(--muted)}
 .bx-rec.zone{border-color:#f59e0b;background:rgba(245,158,11,.08)}
 .bx-rec.zone span{color:#b45309;font-weight:600}
+
+/* 융합 전략 */
+.fs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:8px}
+.fs-cards.sm{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.fs-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;background:var(--panel)}
+.fs-card:hover{border-color:var(--up,#e11d48)}
+.fs-ch{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.fs-cp{display:flex;flex-direction:column}.fs-cp small{color:var(--muted);font-size:11.5px}
+.fs-bs{display:flex;gap:4px;flex-wrap:wrap}
+.fs-b{display:inline-flex;flex-direction:column;align-items:center;font-size:11px;padding:2px 7px;border-radius:7px;background:rgba(127,127,127,.1);color:var(--muted);line-height:1.3}
+.fs-b small{font-size:10px}
+.fs-b.on{background:var(--up,#e11d48);color:#fff}
+.fs-ag{letter-spacing:1px;color:var(--muted)}.fs-ag.a3{color:var(--up,#e11d48)}.fs-ag.a2{color:#d97706}
+.fs-tb td small{display:block}
+.bad-t{color:#dc2626}
+/* 차트 리플레이 */
+.rpl-wrap{position:relative;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.rpl-wrap canvas{display:block;width:100%}
+.rpl-pos{width:100%;margin-top:8px}
+.rpl-ctl .btn{min-width:38px}
+.rpl-info{margin-top:8px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.rpl-now,.rpl-vp{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.07)}
+.rpl-vp small{flex-basis:100%;color:var(--muted)}
+.rpl-forming{font-size:11px;padding:1px 6px;border-radius:6px;background:#f59e0b;color:#fff}
+.rpl-bars{display:flex;flex-direction:column;gap:3px;margin-top:8px}
+.rpl-bar{display:grid;grid-template-columns:64px 1fr 66px 110px 80px;align-items:center;gap:8px;font-size:12.5px}
+.rpl-bl{color:var(--muted);text-align:right}
+.rpl-bt{position:relative;height:14px;background:rgba(127,127,127,.08);border-radius:4px}
+.rpl-bt:after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line)}
+.rpl-bt i{position:absolute;top:2px;bottom:2px;border-radius:3px}
+.rpl-bt i.u{background:var(--up,#e11d48)}.rpl-bt i.d{background:var(--down,#2563eb)}
+.rpl-bar small{color:var(--muted)}
+.rpl-vv{height:8px;background:rgba(127,127,127,.08);border-radius:4px;overflow:hidden}.rpl-vv i{display:block;height:100%;background:rgba(127,127,127,.45)}
+.rpl-heat{border-collapse:collapse;font-size:10.5px}
+.rpl-heat th,.rpl-heat td{padding:3px 4px;text-align:center;white-space:nowrap;border:1px solid var(--line)}
+.rpl-heat td{min-width:30px;color:#fff}
+.rpl-heat thead th{font-weight:500;color:var(--muted)}
+@media (max-width:700px){.rpl-bar{grid-template-columns:48px 1fr 56px;}.rpl-bar small,.rpl-vv{display:none}}
