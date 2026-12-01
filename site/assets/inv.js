@@ -231,15 +231,18 @@ function renderInvTab() {
   renderInvMarket();
   const all = ivAll(), L = IV_LISTS.find(x => x[0] === INV.list) || IV_LISTS[0];
   $('#ivChips').innerHTML = IV_LISTS.map(([k, n, f]) => `<button class="chip ${k === L[0] ? 'on' : ''}" data-ivl="${k}">${n} <b>${all.filter(r => { try { return f(r.a); } catch (e) { return false; } }).length}</b></button>`).join('');
-  $$('#ivChips [data-ivl]').forEach(b => b.onclick = () => { INV.list = b.dataset.ivl; renderInvTab(); });
-  const rows = all.filter(r => { try { return L[2](r.a); } catch (e) { return false; } }).sort((p, q) => { try { return L[3](p.a, q.a); } catch (e) { return 0; } }).slice(0, 60);
-  box.innerHTML = rows.length ? `<div class="table-wrap"><table class="tbl iv-tb"><thead><tr><th class="l">종목</th><th>현재가</th><th>수급 점수</th><th class="l">국면</th><th>외국인 오늘</th><th>외국인 5일</th><th>연기금 5일</th><th>기관 5일</th><th>개인 5일</th><th>외국인 연속</th></tr></thead><tbody>${rows.map(({ s, a }) => `<tr data-ivs="${esc(s.code)}">
+  $$('#ivChips [data-ivl]').forEach(b => b.onclick = () => { INV.list = b.dataset.ivl; const f = $('#ivF'); if (f) f.value = ''; renderInvTab(); });
+  const fq = ($('#ivF') && $('#ivF').value || '').trim();
+  const rows = fq ? all.filter(r => typeof stkHit === 'function' ? stkHit(r.s, fq) : r.s.name.includes(fq) || r.s.code.includes(fq)).sort((p, q) => p.s.name.length - q.s.name.length).slice(0, 60)
+    : all.filter(r => { try { return L[2](r.a); } catch (e) { return false; } }).sort((p, q) => { try { return L[3](p.a, q.a); } catch (e) { return 0; } }).slice(0, 60);
+  if (fq) $$('#ivChips [data-ivl]').forEach(b => b.classList.remove('on'));
+  box.innerHTML = (fq ? `<p class="hint">「${esc(fq)}」 검색 결과 · ${rows.length}종목 (위 목록 조건과 관계없이 투자자 자료가 있는 전체 종목에서 찾음 · 줄을 누르면 자세히)</p>` : '') + (rows.length ? `<div class="table-wrap"><table class="tbl iv-tb"><thead><tr><th class="l">종목</th><th>현재가</th><th>수급 점수</th><th class="l">국면</th><th>외국인 오늘</th><th>외국인 5일</th><th>연기금 5일</th><th>기관 5일</th><th>개인 5일</th><th>외국인 연속</th></tr></thead><tbody>${rows.map(({ s, a }) => `<tr data-ivs="${esc(s.code)}">
     <td class="l"><b>${esc(s.name)}</b> <small class="muted">${s.market === 'KOSPI' ? '코스피' : '코스닥'}</small></td>
     <td class="mono">${fmt(a.px)} <small class="${cls(s._live ? s._live.chg : s.chg)}">${pct(s._live ? s._live.chg : s.chg, 1)}</small></td>
     <td class="mono"><b class="${a.sc > 0 ? 'up' : a.sc < 0 ? 'down' : ''}">${a.sc > 0 ? '+' : ''}${a.sc}</b></td>
     <td class="l"><span class="sh-rg iv-r-${a.rg[0]}">${esc(a.rg[1])}</span></td>
     ${['today.f', 'sum.f5', 'sum.p5', 'sum.i5', 'sum.r5'].map(p => { const [o, k] = p.split('.'), v = a[o][k]; return `<td class="mono ${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${ivEok(v)}</td>`; }).join('')}
-    <td class="mono">${a.st.f > 0 ? a.st.f + '일 매수' : a.st.f < 0 ? -a.st.f + '일 매도' : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">지금 이 조건에 맞는 종목이 없어요.</div>';
+    <td class="mono">${a.st.f > 0 ? a.st.f + '일 매수' : a.st.f < 0 ? -a.st.f + '일 매도' : '–'}</td></tr>`).join('')}</tbody></table></div>` : (fq ? `<div class="empty">「${esc(fq)}」와(과) 맞는 종목이 투자자 자료에 없어요.</div>` : '<div class="empty">지금 이 조건에 맞는 종목이 없어요.</div>'));
   $$('#ivList [data-ivs]').forEach(tr => tr.onclick = () => ivSelect(tr.dataset.ivs));
   if (INV.sel) ivSelect(INV.sel, true);
 }
@@ -256,6 +259,7 @@ function invChip() {
   return m ? `투자자별(연기금·개인) <b>${esc(m.time.slice(11))}</b> <small>${m.n}종목${m.partial ? ' · 오늘 잠정' : ''}</small>` : `투자자별 <b>${INV.st ? '수집 오류' : '대기'}</b>`;
 }
 function initInv() {
+  const vf = $('#ivF'); if (vf) { let t = null; vf.oninput = () => { clearTimeout(t); t = setTimeout(renderInvTab, 200); }; }
   invLoad(); setInterval(invLoad, 300e3);
   setInterval(() => { const on = $('#tab-inv') && $('#tab-inv').classList.contains('on'); if (on && !document.hidden) invMarketLive(); }, 15e3);
   const go = () => { const q = ($('#ivQ').value || '').trim(); if (!q) return; const h = findStocks(q); if (!h.length) { alert(`"${q}"과(와) 맞는 종목이 없어요`); return; } ivSelect(h[0].code); };
