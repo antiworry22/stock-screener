@@ -35,7 +35,14 @@ function fsProfile(s, px) {
 async function fsCompute() {
   if (!S.data) return null;
   let K = null, X = null, C = null, mk = null;
-  try { if (typeof kjbLoadIdx === 'function') await kjbLoadIdx(); K = typeof KJB !== 'undefined' && KJB.last && Date.now() - KJB.lt < 60e3 ? KJB.last : (typeof kjbCompute === 'function' ? kjbCompute() : null); mk = K && K.mk; } catch (e) { console.error(e); }
+  try {
+    if (typeof kjbLoadIdx === 'function') await kjbLoadIdx();
+    // 「주도주 찾기」와 같은 흐름: 섹터 흐름 실시간 자료 → 1분 실시간 가격 → 계산 → 섹터 반영(대장주 점수·섹터 약세 경고)
+    if (typeof sfLoad === 'function') { try { await sfLoad(); } catch (e) { } }
+    if (typeof kjbLivePx === 'function') KJB.lp = kjbLivePx();
+    K = typeof KJB !== 'undefined' && KJB.last && Date.now() - KJB.lt < 60e3 ? KJB.last : (typeof kjbCompute === 'function' ? kjbCompute() : null);
+    if (K && typeof kjbApplySf === 'function') { KJB.sfmT = 0; kjbApplySf(K.rows); }
+    mk = K && K.mk; } catch (e) { console.error(e); }
   try { X = typeof XR !== 'undefined' && XR.last && Date.now() - XR.lt < 60e3 ? XR.last : (typeof xrCompute === 'function' ? xrCompute() : null); } catch (e) { console.error(e); }
   try { C = typeof KC !== 'undefined' && KC.last && Date.now() - KC.lt < 60e3 ? KC.last : (typeof kcCompute === 'function' ? kcCompute() : null); } catch (e) { console.error(e); }
   const M = new Map(), g = s => { if (!M.has(s.code)) M.set(s.code, { s }); return M.get(s.code); };
@@ -43,21 +50,23 @@ async function fsCompute() {
   const rows = [];
   M.forEach(o => {
     const { s, k, x, c } = o;
-    const kSel = !!(k && k.strong && k.capt >= 60), xSel = !!(x && x.vd !== 'used' && (x.vd === 'go' || x.met >= 2 || (x.str != null && x.str >= 75 && (x.spikeOk || (x.mul != null && x.mul >= 2))))), cSel = !!(c && (c.E.all || c.total >= 78));
+    const kC = k ? (k.capt2 != null ? k.capt2 : k.capt) : 0, kSel = !!(k && k.strong && kC >= 60), xSel = !!(x && x.vd !== 'used' && (x.vd === 'go' || x.met >= 2 || (x.str != null && x.str >= 75 && (x.spikeOk || (x.mul != null && x.mul >= 2))))), cSel = !!(c && (c.E.all || c.total >= 78));
     const agree = kSel + xSel + cSel; if (!agree && !(k && k.strong)) return;
-    const Ks = k ? Math.round(k.capt * 0.6 + k.st * 0.4) : 0, Xs = x ? x.score : 0, Cs = c ? Math.round(c.total) : 0;
+    const Ks = k ? Math.round(kC * 0.6 + k.st * 0.4) : 0, Xs = x ? x.score : 0, Cs = c ? Math.round(c.total) : 0;
     const W3 = fsW(); let sc = Ks * W3[0] + Xs * W3[1] + Cs * W3[2] + (agree === 3 ? 10 : agree === 2 ? 5 : 0);
     const pen = []; if (k && k.state === 'weak') { sc -= 10; pen.push('20일선 이탈'); } if (x && x.vd === 'used') { sc -= 8; pen.push('이미 거래량 터진 종목'); }
     sc = Math.round(Math.max(0, Math.min(100, sc)));
     const flow = !!(x && ((x.str != null && x.str >= 60) || x.spikeOk || (x.mul != null && x.mul >= 3) || (x.big != null && x.big > 0)));
     let act;
     if (pen.length && agree < 2) act = 'avoid';
-    else if (k && k.state === 'pull' && (kSel || k.strong) && (flow || cSel)) act = 'pull';
+    else if (k && k.state === 'pull' && !k.sfWarn && (kSel || k.strong) && (flow || cSel)) act = 'pull';
+    else if (k && k.state === 'pull' && k.sfWarn) act = 'near';
     else if (c && c.E.all && k && k.strong && flow) act = 'brk';
     else if (k && k.state === 'chase' && agree >= 2) act = 'hot';
     else if (k && k.state === 'near' && (kSel || agree >= 2)) act = 'near';
     else if (pen.length) act = 'avoid';
     else act = 'watch';
+    if (k && k.sfWarn) pen.push(`섹터 약세(${k.sf ? k.sf.name : ''}) — 눌림이어도 보류`);
     const px = k ? k.c : c ? c.Z.c[c.Z.c.length - 1] : x ? x.c : s.price;
     rows.push({ s, k, x, c, kSel, xSel, cSel, agree, Ks, Xs, Cs, sc, pen, flow, act, px, chg: k ? k.chg : x ? x.chg : c ? c.E.chg : s.chg });
   });
@@ -86,7 +95,7 @@ function fsPlan(r) {
 /* 화면 */
 function fsBadge(on, t, v) { return `<span class="fs-b ${on ? 'on' : ''}" title="${esc(t)}">${esc(t)}${v != null ? `<small>${v}</small>` : ''}</span>`; }
 function fsBadges(r) {
-  return fsBadge(r.kSel, '주도주', r.k ? `대장 ${r.k.capt}` : '–') + fsBadge(r.xSel, '세력', r.x ? (r.x.str != null ? `강도 ${r.x.str}` : `${r.x.met}/3`) : '–') + fsBadge(r.cSel, '조건', r.c ? `${fmt(r.c.total, 0)}점${r.c.E.all ? '✓' : ''}` : '–');
+  return fsBadge(r.kSel, '주도주', r.k ? `대장 ${r.k.capt2 != null ? r.k.capt2 : r.k.capt}` : '–') + fsBadge(r.xSel, '세력', r.x ? (r.x.str != null ? `강도 ${r.x.str}` : `${r.x.met}/3`) : '–') + fsBadge(r.cSel, '조건', r.c ? `${fmt(r.c.total, 0)}점${r.c.E.all ? '✓' : ''}` : '–');
 }
 function fsCard(r) {
   const A = FS_ACT[r.act];
@@ -97,11 +106,11 @@ function fsCard(r) {
 function fsDetail(r) {
   const P = fsPlan(r), k = r.k, x = r.x, c = r.c, G = c && typeof kcGrade === 'function' ? kcGrade(c.total, c.E.all) : ['', ''];
   return `<div class="kj-det fs-det"><div><h5>세 기능이 본 이유</h5><ul>
-      <li><b>주도주(무엇을)</b> — ${k ? `지수 대비 20일 ${fsP(k.rs20)}p · 강도 ${k.st} · 대장주 점수 ${k.capt}${k.lead ? ' · 지수보다 먼저 고점 돌파' : ''} · 재무 ${k.fin} · <em>${esc(k.stTxt)}</em>` : '분석 대상 아님(봉 부족)'}</li>
+      <li><b>주도주(무엇을)</b> — ${k ? `지수 대비 20일 ${fsP(k.rs20)}p · 강도 ${k.st} · 대장주 점수 ${k.capt2 != null ? `${k.capt2}(기본 ${k.capt}${k.sfAdj ? ` ${k.sfAdj > 0 ? '+' : ''}${k.sfAdj} 섹터` : ''})` : k.capt}${k.lead ? ' · 지수보다 먼저 고점 돌파' : ''}${k.sf ? ` · 섹터 ${esc(k.sf.name)} ${esc((typeof SF_ST !== 'undefined' && SF_ST[k.sf.st] ? SF_ST[k.sf.st][0] : k.sf.st))}${k.sf.isLeader ? '(업종 대장주)' : ''}` : ''}${k.rt ? ' · 실시간 가격 반영' : ''} · 재무 ${k.fin} · <em>${esc(k.stTxt)}</em>` : '분석 대상 아님(봉 부족)'}</li>
       <li><b>세력(누가)</b> — ${x ? `세력강도 ${x.str == null ? '자료 없음' : x.str + (x.man != null ? '(직접 입력)' : '(추정)')} · 최근 3일 거래대금 ${fmt(Math.round(x.spike))}억${x.mul ? `(평소 ${fmt(x.mul, 1)}배)` : ''} · ${x.quiet ? '3개월 조용했음' : '이전에도 거래 많았음'} · <em>${esc(x.vt)}</em>` : '자료 없음'}</li>
       <li><b>조건검색(언제)</b> — ${c ? `키움 조건 ${c.E.pass}/${c.E.need} 충족${c.E.all ? '(모두 충족 — 오늘 신호)' : ''} · 가능성 ${fmt(c.total, 1)}점 ${esc(G[0] || '')} ${esc(G[1] || '')}` : '오늘 조건과 거리가 멀어요(2개 이상 부족)'}</li>
       ${r.pen.length ? `<li class="bad-t">감점: ${esc(r.pen.join(' · '))}</li>` : ''}</ul>
-      ${P.VP ? `<h5 class="mt-s">매물대 (최근 120거래일)</h5><ul><li>최대 매물대 ${fmt(Math.round(P.VP.poc))}원(거래 ${fmt(P.VP.pocSh, 0)}%) — 지금가 ${r.px >= P.VP.poc ? '위(지지 쪽)' : '아래(돌파 전까지 저항)'}</li>
+      ${P.VP ? `<h5 class="mt-s">매물대 (최근 120거래일)</h5><ul><li>최대 매물대 ${fmt(Math.round(P.VP.poc))}원(거래 ${fmt(P.VP.pocSh, 0)}%) — ${r.px >= P.VP.poc ? '지금가가 그 위 — 지지로 작용하기 쉬움' : '지금가가 그 아래 — 돌파 전까지 저항'}</li>
         <li>위 저항 ${P.VP.res ? `${fmt(Math.round(P.VP.res.p))}원(${fmt(P.VP.res.sh, 0)}%)` : '두꺼운 매물 없음 — 가볍게 오를 수 있음'} · 아래 지지 ${P.VP.sup ? `${fmt(Math.round(P.VP.sup.p))}원(${fmt(P.VP.sup.sh, 0)}%)` : '두꺼운 매물 없음'}</li></ul>` : ''}</div>
     <div><h5>융합 매매 계획 <small class="muted">(${esc(FS_ACT[r.act][0])})</small></h5><div class="kj-plan">
       <div><span>매수</span><b>${fmt(P.entry)}원</b><small>${esc(P.how)}</small></div>
