@@ -125,14 +125,15 @@
     <details class="kc-set"><summary>영상 핵심 원칙 9가지 (김작가TV · 김종봉 「월 1억 버는 투자자의 주식투자 매수 타이밍」)</summary><div id="kjRules" class="kj-rules"></div>
       <p class="hint">영상 내용과 저자 인터뷰·책 소개 자료를 바탕으로 정리한 원칙이에요. 숫자 기준(1,000억·−5%·60% 등)은 아래 계산에 그대로 쓰였고, 화면 위 선택으로 바꿀 수 있는 부분도 있어요. 투자 권유가 아니에요.</p></details>
     <h3 class="mt">① 지수 먼저 확인</h3><div id="kjMkt"></div>
-    <h3 class="mt">② 주도 섹터 기록 · 순환</h3><div id="kjSec"></div>
+    <h3 class="mt">② 주도 섹터 기록 · 순환 + 오늘 섹터 흐름</h3><div id="kjSec"></div>
     <h3 class="mt">③ 지수보다 강한 종목 · 대장주 후보 · 매수 타이밍</h3>
     <p class="hint" id="kjCnt"></p>
     <div class="row gap wrap kc-flt">
       <label class="small">시장 <select id="kjFm"><option value="all">코스피+코스닥</option><option value="KOSPI">코스피</option><option value="KOSDAQ">코스닥</option></select></label>
       <label class="small">매수 타이밍 <select id="kjFs"><option value="all">전체</option><option value="pull">20일선 눌림 — 매수 구간</option><option value="buy">매수 구간 + 박스권 분할</option><option value="near">눌림 진행 중</option><option value="chase">추격 금지(급등·돌파 직후)</option><option value="box">박스권</option><option value="weak">20일선 이탈</option></select></label>
       <label class="small">대장주 조건 <select id="kjFc"><option value="all">전체</option><option value="lead">조건 2개 이상(거래대금·양봉·재무)</option><option value="tv">거래대금 1,000억 이상 터짐</option></select></label>
-      <label class="small">정렬 <select id="kjFo"><option value="capt">대장주 점수</option><option value="st">지수 대비 강도</option><option value="rs">20일 초과수익</option><option value="tv">거래대금</option><option value="fin">재무</option></select></label>
+      <label class="small">섹터 흐름 <select id="kjFf"><option value="all">전체</option><option value="good">주도·상승·반등 섹터만</option><option value="leader">업종 대장주만</option><option value="nobad">약세 섹터 제외</option></select></label>
+      <label class="small">정렬 <select id="kjFo"><option value="capt2">대장주 점수(섹터 반영)</option><option value="capt">대장주 점수(기본)</option><option value="st">지수 대비 강도</option><option value="rs">20일 초과수익</option><option value="tv">거래대금</option><option value="fin">재무</option></select></label>
       <input id="kjQ" class="inp" placeholder="종목·업종 찾기(강하지 않은 종목도)" style="max-width:220px" aria-label="종목 찾기">
     </div>
     <div id="kjBody" class="mt-s"></div>

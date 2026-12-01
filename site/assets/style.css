@@ -1424,3 +1424,9 @@ tr.bx-ok td{background:rgba(22,163,74,.06)}
 .sh-insbox li{display:grid;grid-template-columns:80px 1fr 50px;gap:8px;align-items:center;font-size:12.5px}
 .sh-insbox li i{height:8px;border-radius:4px;background:rgba(127,127,127,.12);overflow:hidden}.sh-insbox li em{display:block;height:100%;background:rgba(127,127,127,.45)}
 .sh-insbox .hint{grid-column:1/-1;margin:2px 0 0}
+/* 주도주 찾기 × 섹터 흐름 */
+.kj-sfc{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:7px;background:rgba(127,127,127,.12);color:var(--muted);margin-right:4px}
+.kj-sfc.up{background:rgba(225,29,72,.12);color:var(--up,#e11d48)}
+.kj-sfc.down{background:rgba(37,99,235,.12);color:var(--down,#2563eb)}
+.kj-tb td small{display:block}
+.kj-sfcard.up{border-color:rgba(225,29,72,.35)}

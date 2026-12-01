@@ -54,6 +54,9 @@ function kjbStock(s, IX, asof) {
   const lv = s._live && s._live.d && s._live.d >= asof ? s._live : null;
   if (lv && lv.c && lv.d > asof) { /* 15분 일봉이 이미 오늘 봉으로 바뀌어 있으면 그대로 */ }
   if (lv && lv.c) { c[n - 1] = lv.c; h[n - 1] = Math.max(h[n - 1], lv.c); l[n - 1] = Math.min(l[n - 1], lv.c); }
+  // 1분 실시간 가격(업종 구성 종목 시세): 오늘 봉이 이미 붙어 있을 때만 마지막 봉을 덮어써 지수 대비·20일선 간격·매수 타이밍을 실시간으로 다시 판정
+  const lp = KJB.lp && KJB.lp.m.get(s.code), lpOk = !!(lp && lp.p && ((s._vlive && s._vlive.d === KJB.lp.d) || (s._live && s._live.d === KJB.lp.d)));
+  if (lpOk) { c[n - 1] = lp.p; h[n - 1] = Math.max(h[n - 1], lp.p); l[n - 1] = Math.min(l[n - 1], lp.p); }
   const I = kjbAlignIdx(IX, n, (s._vlive && s._vlive.d) || asof); if (!I) return null;
   const i = n - 1, ret = (a, k) => (a[i] / a[i - k] - 1) * 100;
   const rs20 = ret(c, 20) - ret(I.c, 20), rs5 = ret(c, 5) - ret(I.c, 5);
@@ -95,7 +98,7 @@ function kjbStock(s, IX, asof) {
   const entry = state === 'pull' ? c[i] : m20 ? Math.round(m20) : c[i];
   const plan = { entry, stop: Math.round(Math.min(entry * 0.95, m20 ? m20 * 0.97 : entry * 0.95)), t1: Math.round(entry * 1.05), t2: Math.round(entry * 1.10), t3: Math.round(entry * 1.20) };
   const r20 = ret(c, 20), strong = rs20 >= 5 && st >= 65 && (r20 >= 0 || (dn && dnUp / dn >= 0.5));   // 지수보다 강하면서, 실제로 오르거나 하락일에도 버틴 종목
-  return { s, c: c[i], chg: lv ? lv.chg : s.chg, rs20, rs5, dn, dnUp, brk: brk >= 0 ? i - brk : null, lead, st, tvMax, tvBig, tvRel, bull, fin, fz, roe, leadOk, capt, state, stTxt, gapM, box, plan, strong, rs20p: n > 40 ? (c[i - 10] / c[i - 30] - 1) * 100 - (I.c[i - 10] / I.c[i - 30] - 1) * 100 : null };
+  return { s, c: c[i], chg: lpOk && lp.r != null ? lp.r : lv ? lv.chg : s.chg, rt: lpOk, rs20, rs5, dn, dnUp, brk: brk >= 0 ? i - brk : null, lead, st, tvMax, tvBig, tvRel, bull, fin, fz, roe, leadOk, capt, state, stTxt, gapM, box, plan, strong, rs20p: n > 40 ? (c[i - 10] / c[i - 30] - 1) * 100 - (I.c[i - 10] / I.c[i - 30] - 1) * 100 : null };
 }
 
 /* ① 지수 확인 */
@@ -177,6 +180,49 @@ function kjbMktHtml(mk) {
       ${x.crisis ? `<p class="kj-cr ${x.crisis[0]}">${esc(x.crisis[1])}</p>` : ''}</div>`; };
   return `<div class="kj-mk">${card('KOSPI')}${card('KOSDAQ')}</div>${mk.ss ? `<p class="md-one"><b>삼성전자 선행 체크</b> ${esc(mk.ss.txt)}</p>` : ''}`;
 }
+/* 섹터 흐름(「섹터 흐름」 탭의 실시간 업종 판정) 연결: 종목 → 오늘 업종 상태·등급·업종 내 역할, 섹터 반영 점수 */
+const KJB_SFADJ = { lead: 10, up: 6, rebound: 3, mixed: 0, down: -6, turn: -8, weak: -12 };
+function kjbLivePx() {   // 「섹터 흐름」이 1분마다 받는 업종 구성 종목 시세 → 종목별 실시간 가격표
+  const N = typeof SF !== 'undefined' ? SF.net : null; if (!N || !N.det || !N.at) return null;
+  const d = String(N.at).slice(0, 10), today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); if (d !== today) return null;
+  const m = new Map(); Object.values(N.det).forEach(L => (L || []).forEach(x => { if (x && x.c && x.p) m.set(x.c, { p: x.p, r: x.r }); }));
+  return m.size ? { m, d, at: String(N.at).slice(11, 16) } : null;
+}
+function kjbSfMap() {
+  if (KJB.sfm && Date.now() - KJB.sfmT < 30e3) return KJB.sfm;
+  const map = new Map(); let secs = [];
+  try { secs = typeof sfBuild === 'function' ? sfBuild() : []; } catch (e) { secs = []; }
+  secs.forEach(x => { const lead = new Map((x.leaders || []).map(m => [m.code, m]));
+    (x.mem || []).forEach(m => { const L = lead.get(m.code), role = L && L.role && L.role.length ? L.role : [];
+      const o = { key: x.key, name: x.name, st: x.st, chg: x.chg, g: x.g, sc: x.sc, rank: x.rank, n: secs.length, role, isLeader: role.includes('대장주'), live: x.src === 'live' };
+      const old = map.get(m.code); if (!old || (o.isLeader && !old.isLeader) || Math.abs(o.chg) > Math.abs(old.chg)) map.set(m.code, o); }); });
+  KJB.sfm = { map, secs }; KJB.sfmT = Date.now(); return KJB.sfm;
+}
+function kjbApplySf(rows) {
+  const { map } = kjbSfMap();
+  rows.forEach(r => { const f = map.get(r.s.code) || null; r.sf = f;
+    const adj = f ? (KJB_SFADJ[f.st] || 0) + (f.isLeader ? 5 : f.role.length ? 2 : 0) : 0; r.sfAdj = adj; r.capt2 = Math.max(0, Math.min(100, r.capt + adj));
+    r.sfWarn = !!(f && ['down', 'turn', 'weak'].includes(f.st) && (r.state === 'pull' || r.state === 'box')); });
+}
+function kjbSfChip(f) {
+  if (!f) return '<span class="muted">–</span>';
+  const S_ = typeof SF_ST !== 'undefined' && SF_ST[f.st] ? SF_ST[f.st] : [f.st, ''];
+  return `<span class="kj-sfc ${S_[1]}">${esc(S_[0])}</span><small>${esc(f.name)} ${f.chg != null ? (f.chg > 0 ? '+' : '') + fmt(f.chg, 1) + '%' : ''}${f.isLeader ? ' · <b class="up">업종 대장주</b>' : f.role.length ? ` · ${esc(f.role[0])}` : ''}</small>`;
+}
+function kjbSfHtml(rows) {
+  const { secs } = kjbSfMap(); if (!secs.length) return '<p class="hint">섹터 흐름 자료를 불러오는 중이에요… (「섹터 흐름」 탭과 같은 자료)</p>';
+  const byCode = new Map(rows.filter(r => r.strong).map(r => [r.s.code, r]));
+  const good = secs.filter(x => ['lead', 'up', 'rebound'].includes(x.st)).sort((a, b) => b.sc - a.sc).slice(0, 6);
+  const bad = secs.filter(x => ['weak', 'turn', 'down'].includes(x.st)).sort((a, b) => a.sc - b.sc).slice(0, 4);
+  const card = x => { const S_ = SF_ST[x.st] || [x.st, '']; const core = (x.mem || []).map(m => byCode.get(m.code)).filter(Boolean).sort((a, b) => b.capt - a.capt).slice(0, 4);
+    const ld = (x.leaders || []).filter(m => m.role && m.role.includes('대장주'))[0];
+    return `<div class="kj-sc kj-sfcard ${S_[1]}"><b>${esc(x.name)} <span class="kj-sfc ${S_[1]}">${esc(S_[0])}</span></b><span>오늘 ${x.chg > 0 ? '+' : ''}${fmt(x.chg, 2)}% · 상승 ${x.up}/${x.n} · 평가 ${esc(x.g[0])}(${esc(x.g[1])})</span>
+      <small>${ld ? `업종 대장주 <b>${esc(ld.name)}</b> ${ld.r > 0 ? '+' : ''}${fmt(ld.r, 1)}%` : '업종 대장주 —'}${core.length ? ` · 지수보다 강한 종목: ${core.map(r => `<b data-kjan="${esc(r.s.code)}" class="kj-nm">${esc(r.s.name)}</b>`).join(', ')}` : ' · 지수보다 강한 종목 없음'}</small></div>`; };
+  const src = secs[0] && secs[0].src === 'live' ? `네이버 업종 실시간${SF.net && SF.net.at ? ' ' + String(SF.net.at).slice(11, 16) + ' 기준' : ''} · 장중 1분마다 다시 판정` : '분석 종목을 업종별로 묶은 15분 시세';
+  return `<h4 class="mt-s">오늘 섹터 흐름 <small class="muted">— 「섹터 흐름」 탭 판정 · ${esc(src)}</small></h4>
+    <div class="kj-secs">${good.map(card).join('') || '<p class="hint">오늘 오르는 쪽으로 기운 섹터가 없어요 — 지수부터 약한 날이에요.</p>'}</div>
+    ${bad.length ? `<p class="hint kj-rot"><b>피할 섹터</b> ${bad.map(x => `${esc(x.name)}(${esc((SF_ST[x.st] || [x.st])[0])} ${x.chg > 0 ? '+' : ''}${fmt(x.chg, 1)}%)`).join(', ')} — 이 섹터 종목은 지수보다 강해도 섹터 반영 점수에서 깎이고, 눌림 매수 구간이어도 「섹터 약세 — 보류」로 표시돼요.</p>` : ''}`;
+}
 function kjbSecHtml(secs) {
   const top = secs.filter(o => o.strong > 0).slice(0, 10), hot = secs.filter(o => o.d >= 3 && o.rs > 0).sort((a, b) => b.d - a.d).slice(0, 5), cold = secs.filter(o => o.d <= -3 && o.rsP > 0).sort((a, b) => a.d - b.d).slice(0, 5);
   return `<div class="kj-secs">${top.map(o => `<div class="kj-sc"><b>${esc(o.name)}</b><span>지수보다 강한 종목 ${o.strong}/${o.n}</span><small>업종 평균 지수 대비 ${kjbP(o.rs)}${o.top ? ` · 대장 후보 ${esc(o.top.s.name)}` : ''}</small></div>`).join('') || '<p class="hint">지수보다 강한 종목이 몰린 업종이 아직 없어요.</p>'}</div>
@@ -187,21 +233,23 @@ function kjbRow(r, i) {
   return `<tr class="kj-r ${op ? 'open' : ''}" data-kj="${esc(s.code)}"><td class="mono">${i + 1}</td>
     <td class="l"><b class="kj-nm" data-kjan="${esc(s.code)}">${esc(s.name)}</b><small>${s.market === 'KOSPI' ? '코스피' : '코스닥'} · ${esc(s.sector || '')}</small></td>
     <td class="mono ${cls(r.chg)}">${fmt(r.c)}<small>${kjbP(r.chg)}</small></td>
-    <td><span class="kj-sc2 ${r.capt >= 70 ? 'hi' : r.capt >= 55 ? 'md' : ''}">${r.capt}</span></td>
+    <td><span class="kj-sc2 ${r.capt2 >= 70 ? 'hi' : r.capt2 >= 55 ? 'md' : ''}">${r.capt2 != null ? r.capt2 : r.capt}</span>${r.sfAdj ? `<small class="${r.sfAdj > 0 ? 'good-t' : 'bad-t'}">기본 ${r.capt} ${r.sfAdj > 0 ? '+' : ''}${r.sfAdj}</small>` : ''}</td>
+    <td class="l">${kjbSfChip(r.sf)}</td>
     <td class="mono ${cls(r.rs20)}">${kjbP(r.rs20)}p<small>5일 ${kjbP(r.rs5)}p</small></td>
     <td class="mono">${r.dn ? `${r.dnUp}/${r.dn}일` : '–'}</td>
     <td>${r.brk != null ? `<span class="kj-tg ${r.lead ? 'good' : ''}">${r.brk === 0 ? (KJB.dw || '오늘') : r.brk + '일 전'} 돌파${r.lead ? ' · 지수보다 먼저' : ''}</span>` : '<span class="muted">–</span>'}</td>
     <td class="mono">${kjbEok(r.tvMax)}${r.tvBig ? `<small class="good-t">${r.tvBig === 2 ? '2천억↑' : '1천억↑'}</small>` : r.tvRel >= 3 ? `<small>평소 ${fmt(r.tvRel, 1)}배</small>` : ''}</td>
     <td>${r.bull ? `<span class="kj-tg good">+${fmt(r.bull.body, 0)}% 양봉</span>` : '<span class="muted">–</span>'}</td>
     <td class="mono">${r.fin}</td>
-    <td class="l"><span class="kj-st ${stc}">${esc(r.stTxt)}</span></td></tr>
-    ${op ? `<tr class="kj-open"><td colspan="11">${kjbDetail(r)}</td></tr>` : ''}`;
+    <td class="l"><span class="kj-st ${r.sfWarn ? 'warn' : stc}">${esc(r.stTxt)}</span>${r.sfWarn ? `<small class="bad-t">섹터 약세(${esc((SF_ST[r.sf.st] || [r.sf.st])[0])}) — 보류·비중 축소</small>` : ''}</td></tr>
+    ${op ? `<tr class="kj-open"><td colspan="12">${kjbDetail(r)}</td></tr>` : ''}`;
 }
 function kjbDetail(r) {
   const p = r.plan, s = r.s, bt = KJB.bt;
   const cap = (s.mcap || 0) >= 100000 ? '10조 이상' : (s.mcap || 0) >= 10000 ? '1조~10조' : (s.mcap || 0) >= 5000 ? '5천억~1조' : '1천억~5천억', B = bt ? bt.R.find(x => x.name === cap) : null;
   return `<div class="kj-det"><div><h5>왜 「지수보다 강한 종목」인가</h5><ul>
       <li>최근 20일 지수보다 ${kjbP(r.rs20)}p, 최근 5일 ${kjbP(r.rs5)}p</li>
+      ${r.sf ? `<li>섹터 흐름: <b>${esc(r.sf.name)}</b> ${esc((SF_ST[r.sf.st] || [r.sf.st])[0])}(오늘 ${r.sf.chg > 0 ? '+' : ''}${fmt(r.sf.chg, 2)}% · 평가 ${esc(r.sf.g[0])} ${esc(r.sf.g[1])})${r.sf.isLeader ? ' — 업종 대장주' : r.sf.role.length ? ` — ${esc(r.sf.role.join('·'))}` : ''} → 대장주 점수 ${r.sfAdj > 0 ? '+' : ''}${r.sfAdj}${r.sfWarn ? ' · 섹터가 약해 눌림 매수도 보류' : ''}</li>` : ''}
       <li>지수가 빠진 ${r.dn}일 중 ${r.dnUp}일 올랐어요${r.dn && r.dnUp / r.dn >= 0.5 ? ' — 하락장에서도 버티는 종목' : ''}</li>
       ${r.brk != null ? `<li>${r.brk === 0 ? (KJB.dw || '오늘') : r.brk + '거래일 전'} 60일 고점 돌파${r.lead ? ' — 지수는 아직 못 넘은 고점을 먼저 넘었어요' : ''}</li>` : ''}
       <li>최근 10일 최대 거래대금 ${kjbEok(r.tvMax)}${r.tvBig ? ' — 대장주 조건(1,000억↑) 충족' : ''}${r.bull ? ` · ${r.bull.k === r.s.spark.length - 1 ? (KJB.dw || '오늘') : ''} +${fmt(r.bull.body, 0)}% 의미 있는 양봉(거래량 ${fmt(r.bull.vr, 1)}배)` : ''}</li>
@@ -248,17 +296,19 @@ function renderKjb() {
   const box = $('#kjBody'); if (!box || !S.data) return;
   const D = KJB.last && Date.now() - KJB.lt < 30e3 ? KJB.last : kjbCompute(); if (!D) return;
   const kjOpen = typeof kcOpenMkt === 'function' && kcOpenMkt();
-  KJB.asofTxt = `${+D.dd.slice(5, 7)}/${+D.dd.slice(8, 10)} ${kjOpen ? '장중 값' : '종가'} 기준 · ${D.at} 계산 · ${kjOpen ? '장중 15분마다 새 값으로 다시 계산' : '장 마감 — 다음 거래일 9시 이후 15분마다 갱신'}`;
-  $('#kjMeta').innerHTML = `${kjOpen ? '<span class="gov-live"></span> 장중 — ' : ''}${KJB.asofTxt} · 분석 대상 ${D.rows.length}종목`;
+  KJB.asofTxt = `${+D.dd.slice(5, 7)}/${+D.dd.slice(8, 10)} ${kjOpen ? '장중 값' : '종가'} 기준 · ${D.at} 계산 · ${kjOpen ? (KJB.lp ? '장중 1분마다 다시 판정(현재가·업종 실시간 · 거래량 등 지표는 15분)' : '장중 15분마다 새 값으로 다시 계산') : '장 마감 — 다음 거래일 장중에 1분마다 다시 판정'}`;
+  const nRt = D.rows.filter(r => r.rt).length;
+  $('#kjMeta').innerHTML = `${kjOpen ? '<span class="gov-live"></span> 장중 — ' : ''}${KJB.asofTxt} · 분석 대상 ${D.rows.length}종목${KJB.lp ? ` · <b>실시간 반영 ${KJB.lp.at}</b>(업종·현재가 1분마다, ${nRt}종목)` : ''}`;
   $('#kjMkt').innerHTML = kjbMktHtml(D.mk);
-  $('#kjSec').innerHTML = kjbSecHtml(D.secs);
-  const f = { mkt: $('#kjFm').value, st: $('#kjFs').value, cap: $('#kjFc').value, sort: $('#kjFo').value, q: ($('#kjQ').value || '').trim() };
-  let L = D.rows.filter(r => (f.mkt === 'all' || r.s.market === f.mkt) && (f.q ? stkHit(r.s, f.q, r.s.sector || '') : r.strong) && (f.st === 'all' || r.state === f.st || (f.st === 'buy' && (r.state === 'pull' || r.state === 'box'))) && (f.cap === 'all' || (f.cap === 'lead' ? r.leadOk >= 2 : f.cap === 'tv' ? r.tvBig >= 1 : true)));
-  const cmp = { capt: (a, b) => b.capt - a.capt, st: (a, b) => b.st - a.st, rs: (a, b) => b.rs20 - a.rs20, tv: (a, b) => b.tvMax - a.tvMax, fin: (a, b) => b.fin - a.fin }[f.sort];
+  kjbApplySf(D.rows);
+  $('#kjSec').innerHTML = kjbSecHtml(D.secs) + kjbSfHtml(D.rows);
+  const f = { sf: $('#kjFf') ? $('#kjFf').value : 'all', mkt: $('#kjFm').value, st: $('#kjFs').value, cap: $('#kjFc').value, sort: $('#kjFo').value, q: ($('#kjQ').value || '').trim() };
+  let L = D.rows.filter(r => (f.mkt === 'all' || r.s.market === f.mkt) && (f.q ? stkHit(r.s, f.q, r.s.sector || '') : r.strong) && (f.st === 'all' || r.state === f.st || (f.st === 'buy' && (r.state === 'pull' || r.state === 'box'))) && (f.cap === 'all' || (f.cap === 'lead' ? r.leadOk >= 2 : f.cap === 'tv' ? r.tvBig >= 1 : true)) && (f.sf === 'all' || (f.sf === 'good' ? r.sf && ['lead', 'up', 'rebound'].includes(r.sf.st) : f.sf === 'leader' ? r.sf && r.sf.isLeader : f.sf === 'nobad' ? !(r.sf && ['down', 'turn', 'weak'].includes(r.sf.st)) : true)));
+  const cmp = { capt2: (a, b) => b.capt2 - a.capt2 || b.capt - a.capt, capt: (a, b) => b.capt - a.capt, st: (a, b) => b.st - a.st, rs: (a, b) => b.rs20 - a.rs20, tv: (a, b) => b.tvMax - a.tvMax, fin: (a, b) => b.fin - a.fin }[f.sort];
   L = L.sort(cmp);
   const nStrong = D.rows.filter(r => r.strong).length, nPull = D.rows.filter(r => r.strong && r.state === 'pull').length, nLead = D.rows.filter(r => r.strong && r.leadOk >= 2).length;
   $('#kjCnt').innerHTML = `지수보다 강한 종목 <b>${nStrong}</b> · 그중 대장주 조건 2개 이상 <b>${nLead}</b> · 지금 20일선 눌림 매수 구간 <b>${nPull}</b> <span class="muted">· ${KJB.asofTxt}</span>`;
-  box.innerHTML = L.length ? `<div class="table-wrap"><table class="tbl kj-tb"><thead><tr><th>#</th><th class="l">종목</th><th>현재가</th><th>대장주 점수</th><th>지수 대비(20일)</th><th>지수 하락일 상승</th><th>고점 돌파</th><th>최대 거래대금(10일)</th><th>의미 있는 양봉</th><th>재무</th><th class="l">매수 타이밍</th></tr></thead><tbody>${L.slice(0, KJB.n).map(kjbRow).join('')}</tbody></table></div>${L.length > KJB.n ? `<button class="btn ghost small mt-s" id="kjMore">더 보기 (${L.length}종목 중 ${KJB.n})</button>` : ''}` : '<p class="hint">조건에 맞는 종목이 없어요. 필터를 넓혀 보세요.</p>';
+  box.innerHTML = L.length ? `<div class="table-wrap"><table class="tbl kj-tb"><thead><tr><th>#</th><th class="l">종목</th><th>현재가</th><th>대장주 점수<small>섹터 반영</small></th><th class="l">섹터 흐름</th><th>지수 대비(20일)</th><th>지수 하락일 상승</th><th>고점 돌파</th><th>최대 거래대금(10일)</th><th>의미 있는 양봉</th><th>재무</th><th class="l">매수 타이밍</th></tr></thead><tbody>${L.slice(0, KJB.n).map(kjbRow).join('')}</tbody></table></div>${L.length > KJB.n ? `<button class="btn ghost small mt-s" id="kjMore">더 보기 (${L.length}종목 중 ${KJB.n})</button>` : ''}` : '<p class="hint">조건에 맞는 종목이 없어요. 필터를 넓혀 보세요.</p>';
   $$('#kjBody tr[data-kj]').forEach(tr => tr.onclick = e => { if (e.target.closest('[data-kjan],[data-kjgo]')) return; const c = tr.dataset.kj; KJB.open.has(c) ? KJB.open.delete(c) : KJB.open.add(c); renderKjb(); });
   $$('#tab-kjb [data-kjan]').forEach(el => el.onclick = e => { e.stopPropagation(); showAnalysis(el.dataset.kjan); });
   $$('#kjBody [data-kjgo]').forEach(b => b.onclick = e => { e.stopPropagation(); const c = b.dataset.c, g = b.dataset.kjgo; if (g === 'an') showAnalysis(c); else if (g === 'tm' && typeof openTiming === 'function') openTiming(c); else if (g === 'note') { const r = D.rows.find(x => x.s.code === c); $('#kjnS').value = r.s.name; $('#kjnB').value = r.plan.entry; $('#kjNote').scrollIntoView({ behavior: 'smooth' }); } });
@@ -270,12 +320,12 @@ async function kjbLoop(force) {
   if (KJB.busy || !S.data) return;
   const on = $('#tab-kjb') && $('#tab-kjb').classList.contains('on'); if (!force && (document.hidden || !on)) return;
   KJB.busy = true;
-  try { await kjbLoadIdx(); KJB.lt = 0; renderKjb(); } catch (e) { console.error(e); }
+  try { await kjbLoadIdx(); if (typeof sfLoad === 'function') { try { await sfLoad(); } catch (e) { } } KJB.lp = kjbLivePx(); KJB.sfmT = 0; KJB.lt = 0; renderKjb(); } catch (e) { console.error(e); }
   KJB.busy = false;
 }
 function initKjb() {
   $('#kjRules').innerHTML = KJB_RULES.map(([t, d], i) => `<div class="kj-rule"><b>${i + 1}. ${esc(t)}</b><p>${esc(d)}</p></div>`).join('');
-  ['kjFm', 'kjFs', 'kjFc', 'kjFo'].forEach(id => { const el = $('#' + id); if (el) el.onchange = () => { KJB.n = 40; renderKjb(); }; });
+  ['kjFm', 'kjFs', 'kjFc', 'kjFo', 'kjFf'].forEach(id => { const el = $('#' + id); if (el) el.onchange = () => { KJB.n = 40; renderKjb(); }; });
   const q = $('#kjQ'); if (q) q.oninput = () => renderKjb();
   setInterval(() => kjbLoop(false), 60e3);
   const tb = $('button[data-tab="kjb"]'); if (tb) tb.addEventListener('click', () => { if (!KJB.last) $('#kjBody').innerHTML = '<p class="hint">지수와 종목을 비교하는 중이에요…</p>'; setTimeout(() => kjbLoop(true), 30); });
