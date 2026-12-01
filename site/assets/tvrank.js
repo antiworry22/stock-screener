@@ -1,7 +1,7 @@
 /* 거래대금 순위 — 오늘(장중엔 지금까지) 거래대금이 많은 순서로 종목을 세움. 실시간 갱신마다 순위 변화(▲▼) 표시 */
 'use strict';
 
-const TVR = { prev: null, prevKey: null, cur: null, curKey: null, mkt: 'all', dir: 'all', n: 30 };
+const TVR = { prev: null, prevKey: null, cur: null, curKey: null, mkt: 'all', dir: 'all', n: 30, q: '' };
 
 function tvrRows() {
   const all = typeof volAll === 'function' ? volAll() : new Map();
@@ -44,16 +44,23 @@ function renderTvRank() {
   const box = $('#vsRank');
   if (box && S.data) {
     const { rows, sum } = tvrRows();
-    const f = rows.filter(r => (TVR.mkt === 'all' || r.s.market === TVR.mkt) && (TVR.dir === 'all' || (TVR.dir === 'up' ? (r.chg || 0) > 0 : (r.chg || 0) < 0)));
+    const q = (TVR.q || '').trim();
+    const f = q ? rows.filter(r => typeof stkHit === 'function' ? stkHit(r.s, q) : r.s.name.includes(q) || r.s.code.includes(q))
+      : rows.filter(r => (TVR.mkt === 'all' || r.s.market === TVR.mkt) && (TVR.dir === 'all' || (TVR.dir === 'up' ? (r.chg || 0) > 0 : (r.chg || 0) < 0)));
     const top10 = rows.slice(0, 10).reduce((p, r) => p + r.tv, 0);
     const live = typeof VOL !== 'undefined' && VOL.liveTime;
     box.innerHTML = `<div class="ph"><h4>거래대금 순위 <small class="muted">${live ? `실시간 ${esc(VOL.liveTime.slice(11))} 기준 · 장중엔 지금까지 쌓인 금액` : `${esc(S.data.meta.asof)} 종가 기준`}</small></h4>
       <div class="row gap wrap">
+        <input class="inp small" id="tvrQ" placeholder="종목 찾기 (예: sk, 삼성, 005930)" autocomplete="off" aria-label="거래대금 순위에서 종목 찾기" style="min-width:220px">
         <select class="inp small" id="tvrM"><option value="all">코스피+코스닥</option><option value="KOSPI">코스피</option><option value="KOSDAQ">코스닥</option></select>
         <select class="inp small" id="tvrD"><option value="all">상승·하락 모두</option><option value="up">오른 종목만</option><option value="down">내린 종목만</option></select>
         <select class="inp small" id="tvrN"><option>20</option><option selected>30</option><option>50</option><option>100</option></select></div></div>
       <div class="hint">분석 대상 ${rows.length}종목 거래대금 합계 ${typeof vEok === 'function' ? vEok(sum) : fmt(sum, 0) + '억'} · 상위 10종목이 ${sum ? fmt(top10 / sum * 100, 0) : '-'}% 차지${TVR.prevKey ? ` · ▲▼ = ${esc(String(TVR.prevKey).slice(11) || TVR.prevKey)} 대비 순위 변화` : ''}. 거래대금이 많다는 건 '지금 시장의 돈이 몰리는 곳'이라는 뜻이고, 오르면서 몰리면 매수세, 내리면서 몰리면 매도세예요.</div>
-      ${tvrTable(f.slice(0, TVR.n), false)}`;
+      ${q ? `<p class="hint">「${esc(q)}」 검색 결과 ${f.length}종목 — 순위는 전체 ${rows.length}종목 중 거래대금 순위(시장·상승하락·개수 선택과 관계없이)</p>` : ''}
+      ${f.length ? tvrTable(q ? f.slice(0, 100) : f.slice(0, TVR.n), false) : `<div class="empty">「${esc(q)}」와(과) 맞는 종목이 거래대금 순위에 없어요.</div>`}`;
+    const qi = $('#tvrQ'); qi.value = TVR.q;
+    if (TVR.qf) { qi.focus(); const L = qi.value.length; try { qi.setSelectionRange(L, L); } catch (e) { } }
+    let tq = null; qi.oninput = () => { TVR.q = qi.value; clearTimeout(tq); tq = setTimeout(() => { TVR.qf = document.activeElement === qi; renderTvRank(); TVR.qf = false; }, 250); };
     $('#tvrM').value = TVR.mkt; $('#tvrD').value = TVR.dir; $('#tvrN').value = String(TVR.n);
     $('#tvrM').onchange = e => { TVR.mkt = e.target.value; renderTvRank(); };
     $('#tvrD').onchange = e => { TVR.dir = e.target.value; renderTvRank(); };
