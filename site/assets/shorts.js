@@ -61,7 +61,16 @@ function shAnalyze(s) {
   // 공매도 평균 단가(최근 공매도 거래량으로 가중한 그날 종가) — 이 가격보다 지금 가격이 높으면 공매도 쪽이 손해
   let num = 0, den = 0;
   dh.forEach((d, i) => { const c = shCloseAt(s, d); if (c && sv[i]) { num += c * sv[i]; den += sv[i]; } });
-  const avgPx = den ? num / den : null, pl = avgPx && p ? (p / avgPx - 1) * 100 : null;
+  const avgPx0 = den ? num / den : null;
+  // 실시간 추정: 거래소가 오늘 공매도 수량을 장 마감 뒤에야 공개하므로, 오늘 거래량 × 최근 5일 공매도 비중을 「오늘 공매도 추정 수량」으로 보고
+  // 오늘 가격(고가·저가·지금가 평균)으로 더해 평균 단가를 다시 계산 → 장중 가격·거래량이 움직일 때마다 바뀜. 오늘 확정치가 공개되면 그 값으로 대체.
+  let avgLive = null, estSv = null, todayPx = null;
+  const lastPub = dh.length ? shIso(dh[dh.length - 1]) : null, vl = s._vlive;
+  if (vl && vl.d && (!lastPub || vl.d > lastPub) && vl.raw > 0 && den && p) {
+    const r5 = shMean(wh.slice(-5));
+    if (r5 != null && r5 > 0) { const n = s.spark.length, H = s.spark_h, L = s.spark_l; estSv = vl.raw * r5 / 100; todayPx = H && L && H[n - 1] && L[n - 1] ? (Math.max(H[n - 1], p) + Math.min(L[n - 1], p) + p) / 3 : p; avgLive = (num + todayPx * estSv) / (den + estSv); }
+  }
+  const avgPx = avgLive || avgPx0, pl = avgPx && p ? (p / avgPx - 1) * 100 : null;
   // 되사기 소요일(Days to cover) = 잔고 수량 ÷ 하루 평균 거래량(20일)
   const vols = (s.spark_vol || []).slice(-21, -1), av = shMean(vols);
   const dtc = x.bq && av ? x.bq / av : null;
@@ -95,7 +104,11 @@ function shAnalyze(s) {
   else regime = ['flat', '공매도 변화 작음', '최근 1주 잔고 변화가 크지 않아요. 공매도는 지금 주가 방향을 바꾸는 요인이 아니에요.'];
   const label = sc >= 25 ? ['good', '숏커버 우호'] : sc >= 8 ? ['good', '약한 우호'] : sc <= -40 ? ['bad', '강한 매도 압력'] : sc <= -15 ? ['bad', '매도 압력'] : ['', '중립'];
   const squeeze = (br || 0) >= 2 && pl != null && pl >= 5 && (dtc || 0) >= 3;
-  return { x, P, p, avgPx, pl, dtc, av, w20, wz, sv20, svz, sAmt, tdChg, hot, sc, parts, regime, label, squeeze, br, brc, brc20, bqc, bqc20 };
+  // 공매도 강도(0~100): 오늘 거래 비중 25 · 비중 급증(평소 대비) 15 · 잔고 비율 25 · 잔고 1주 증가 20 · 공매도 쪽 수익(지금가 < 평균 단가) 15
+  const insP = [['오늘 비중', x.w != null ? Math.min(25, x.w * 2.5) : 0, 25], ['비중 급증', wz != null ? Math.max(0, Math.min(15, (wz - 1) * 15)) : 0, 15], ['잔고 비율', br != null ? Math.min(25, br * 5) : 0, 25],
+    ['잔고 증가', bqc != null ? Math.max(0, Math.min(20, bqc)) : 0, 20], ['공매도 수익', pl != null && pl < 0 ? Math.min(15, -pl * 1.5) : 0, 15]];
+  const ins = Math.round(insP.reduce((t, z) => t + z[1], 0)), insL = ins >= 70 ? ['vh', '매우 강함'] : ins >= 50 ? ['hi', '강함'] : ins >= 30 ? ['md', '보통'] : ['lo', '약함'];
+  return { ins, insL, insP, x, P, p, avgPx, avgPx0, avgLive, estSv, todayPx, pl, dtc, av, w20, wz, sv20, svz, sAmt, tdChg, hot, sc, parts, regime, label, squeeze, br, brc, brc20, bqc, bqc20 };
 }
 
 /* 해석 문장 */
@@ -109,7 +122,7 @@ function shExplain(a, s) {
     `빌려 판 뒤 아직 갚지 않은 주식이 상장주식의 ${fmt(a.br, 2)}%예요. ${a.br >= 5 ? '아주 높아요 — 악재엔 더 밀리고, 호재엔 되사기로 급등하는 「양날의 칼」 상태예요.' : a.br >= 3 ? '높은 편이라 공매도가 주가에 영향을 주는 종목이에요.' : a.br >= 1 ? '보통 수준이에요.' : '낮아요 — 공매도 영향은 작아요.'}`);
   if (a.brc != null || a.bqc != null) push(a.brc > 0.1 || a.bqc > 15 ? 'bad' : a.brc < -0.1 || a.bqc < -15 ? 'good' : '', `잔고 추세 — 1주 ${a.bqc != null ? (a.bqc > 0 ? '+' : '') + fmt(a.bqc, 1) + '%' : '–'}${a.bqc20 != null ? ` · 20일 ${a.bqc20 > 0 ? '+' : ''}${fmt(a.bqc20, 1)}%` : ''}`,
     a.bqc > 0 ? `빌려 판 물량이 늘고 있어요. ${a.bqc20 > 30 ? '한 달 새 크게 쌓였어요 — 큰손이 하락에 베팅을 키우는 중.' : '하락 쪽 베팅이 조금씩 늘어나는 중이에요.'}` : a.bqc < 0 ? `빌려 판 주식을 되사서 갚는 중이에요(숏커버링). 되사는 것도 「매수」라 주가를 받쳐줘요.${a.bqc20 < -30 ? ' 한 달 새 크게 줄었어요 — 공매도 쪽이 물러나는 중.' : ''}` : '잔고가 거의 그대로예요.');
-  if (a.avgPx) push(a.pl >= 3 ? 'good' : a.pl <= -4 ? 'bad' : '', `공매도 평균 단가 약 ${fmt(Math.round(a.avgPx))}원 → 지금 ${fmt(a.p)}원 (${a.pl > 0 ? '+' : ''}${fmt(a.pl, 1)}%)`,
+  if (a.avgPx) push(a.pl >= 3 ? 'good' : a.pl <= -4 ? 'bad' : '', `공매도 평균 단가 약 ${fmt(Math.round(a.avgPx))}원${a.avgLive ? `(실시간 추정 · 확정 ${fmt(Math.round(a.avgPx0))}원에 오늘 추정 ${fmt(Math.round(a.estSv))}주 반영)` : ''} → 지금 ${fmt(a.p)}원 (${a.pl > 0 ? '+' : ''}${fmt(a.pl, 1)}%)`,
     a.pl >= 3 ? `최근 20일 공매도 물량은 평균적으로 손해를 보고 있어요. 주가가 더 오르면 손실을 막으려는 되사기가 나오기 쉬워요${a.pl >= 8 ? ' — 이미 손실이 커서 압박이 강해요' : ''}.${(a.br || 0) < 0.5 ? ' 다만 잔고 자체가 적어서 되사기 매수의 크기는 작아요.' : ''}` : a.pl <= -4 ? `공매도 쪽이 이익을 보고 있어요(주가가 그들이 판 값보다 낮음). 서두를 이유가 없어서 되사기 매수는 당분간 기대하기 어려워요.` : '공매도 쪽 손익이 본전 근처라, 다음 방향에 따라 되사기·추가 공매도가 갈려요.');
   if (a.dtc != null) push(a.dtc >= 5 ? 'warn' : '', `되사기에 걸리는 날 ${fmt(a.dtc, 1)}일`, `잔고 전부를 되사려면 하루 평균 거래량(${fmt(Math.round(a.av))}주)으로 ${fmt(a.dtc, 1)}일이 걸려요. ${a.dtc >= 5 ? '5일이 넘으면 되사기가 몰릴 때 물량을 구하기 어려워 급등(스퀴즈)이 커질 수 있어요.' : '짧은 편이라 되사기가 나와도 금방 소화돼요.'}`);
   if (a.hot) push('bad', '공매도 과열 지정 수준(추정)', `공매도 비중이 높고 그날 주가가 ${fmt(a.tdChg, 1)}% 급락했으며 공매도가 평소의 ${fmt(a.svz, 1)}배였어요. 거래소가 과열종목으로 지정하면 다음 날 하루 공매도가 금지돼요(지정 여부는 거래소 공시로 확인).`);
@@ -147,11 +160,13 @@ function shortHtml(s) {
       <div class="sh-score ${a.label[0]}"><small>공매도 점수</small><b>${a.sc > 0 ? '+' : ''}${a.sc}</b><span>${a.label[1]}</span></div>
       <div class="sh-reg r-${a.regime[0]}"><small>지금 국면</small><b>${esc(a.regime[1])}</b><p>${esc(a.regime[2])}</p></div>
     </div>
+    <div class="sh-insbox i-${a.insL[0]}"><div><small>공매도 강도</small><b>${a.ins}</b><span>${a.insL[1]}</span></div><ul>${a.insP.map(z => `<li><span>${z[0]}</span><i><em style="width:${z[1] / z[2] * 100}%"></em></i><b>${Math.round(z[1])}/${z[2]}</b></li>`).join('')}</ul>
+      <p class="hint">100에 가까울수록 공매도 세력이 세게 누르는 중 — 오늘 비중이 높고, 평소보다 급증했고, 잔고가 많고 늘어나며, 공매도 쪽이 이익을 보는 상태예요. 강도가 높아도 주가가 오르면(평균 단가 위) 되사기(숏커버) 압력으로 바뀔 수 있어요.</p></div>
     <dl class="sh-kpi">
       <div><dt>오늘 공매도 비중</dt><dd>${x.w != null ? fmt(x.w, 1) + '%' : '–'}</dd><em>20일 평균 ${a.w20 != null ? fmt(a.w20, 1) + '%' : '–'}</em></div>
       <div><dt>잔고 비율</dt><dd>${a.br != null ? fmt(a.br, 2) + '%' : '–'}</dd><em>1주 ${a.brc != null ? (a.brc > 0 ? '+' : '') + fmt(a.brc, 2) + '%p' : '–'}</em></div>
       <div><dt>잔고 수량</dt><dd>${x.bq != null ? fmt(x.bq) + '주' : '–'}</dd><em>1주 ${a.bqc != null ? (a.bqc > 0 ? '+' : '') + fmt(a.bqc, 1) + '%' : '–'}${a.bqc20 != null ? ` · 20일 ${a.bqc20 > 0 ? '+' : ''}${fmt(a.bqc20, 0)}%` : ''}</em></div>
-      <div><dt>공매도 평균 단가</dt><dd>${a.avgPx ? fmt(Math.round(a.avgPx)) + '원' : '–'}</dd><em class="${a.pl > 0 ? 'up' : a.pl < 0 ? 'down' : ''}">${a.pl != null ? `지금가 대비 ${a.pl > 0 ? '+' : ''}${fmt(a.pl, 1)}%` : ''}</em></div>
+      <div><dt>공매도 평균 단가${a.avgLive ? ' <span class="sh-live">실시간 추정</span>' : ''}</dt><dd>${a.avgPx ? fmt(Math.round(a.avgPx)) + '원' : '–'}</dd><em class="${a.pl > 0 ? 'up' : a.pl < 0 ? 'down' : ''}">${a.pl != null ? `지금가 대비 ${a.pl > 0 ? '+' : ''}${fmt(a.pl, 1)}%` : ''}${a.avgLive ? ` · 확정 ${fmt(Math.round(a.avgPx0))}원` : ''}</em></div>
       <div><dt>되사기 소요</dt><dd>${a.dtc != null ? fmt(a.dtc, 1) + '일' : '–'}</dd><em>잔고 ÷ 하루 평균 거래량</em></div>
     </dl>
     <p class="sh-live">${a.P.live ? `<span class="gov-live"></span> ${esc(String(a.P.at || '').slice(11, 19))} 실시간 가격 ${fmt(a.p)}원으로 공매도 손익을 다시 계산했어요` : `가격 ${fmt(a.p)}원 기준`} · 공매도 거래 ${shDay(x.td)} · 잔고 ${shDay(x.bd)} 공개분</p>
@@ -188,12 +203,13 @@ const SH_LISTS = [
   ['fuel', '오르는데 공매도 증가', '주가 상승에 맞서 잔고 증가 — 스퀴즈 연료', a => a.regime[0] === 'fuel', (a, b) => (b.bqc || 0) - (a.bqc || 0)],
   ['spike', '오늘 공매도 급증', '오늘 공매도 비중이 평소의 2배↑ (8%↑)', a => a.wz >= 2 && a.x.w >= 8, (a, b) => b.wz - a.wz],
   ['hot', '과열 지정 수준(추정)', '비중 높음 + 급락 + 공매도 3배↑', a => a.hot, (a, b) => b.x.w - a.x.w],
+  ['strong', '공매도 강도 높은 순', '공매도 강도 50↑(강함·매우 강함) — 비중·급증·잔고·잔고 증가·공매도 수익을 합친 점수', a => a.ins >= 50, (a, b) => b.ins - a.ins],
   ['top', '잔고 비율 상위', '상장주식 대비 잔고가 많은 순', a => (a.br || 0) >= 1, (a, b) => b.br - a.br],
 ];
 function shAll() {
-  if (SHORT.allT === SHORT.d && SHORT.all) return SHORT.all;
+  if (SHORT.allT === SHORT.d && SHORT.all && Date.now() - (SHORT.allAt || 0) < 50e3) return SHORT.all;   // 실시간 추정값이 바뀌므로 1분 안쪽만 재사용
   SHORT.all = S.data.stocks.filter(s => s._short).map(s => { try { return { s, a: shAnalyze(s) }; } catch (e) { return null; } }).filter(Boolean);
-  SHORT.allT = SHORT.d;
+  SHORT.allT = SHORT.d; SHORT.allAt = Date.now();
   return SHORT.all;
 }
 function renderShortTab() {
@@ -208,15 +224,17 @@ function renderShortTab() {
   $('#shChips').innerHTML = SH_LISTS.map(([k, n, d, f]) => `<button class="chip ${k === L[0] ? 'on' : ''}" data-shl="${k}" title="${esc(d)}">${n} <b>${all.filter(r => { try { return f(r.a); } catch (e) { return false; } }).length}</b></button>`).join('');
   $$('#shChips [data-shl]').forEach(b => b.onclick = () => { SHORT.list = b.dataset.shl; renderShortTab(); });
   const rows = all.filter(r => { try { return L[3](r.a); } catch (e) { return false; } }).sort((p, q) => { try { return L[4](p.a, q.a); } catch (e) { return 0; } }).slice(0, 60);
-  box.innerHTML = `<p class="hint">${esc(L[2])} · ${rows.length}종목</p>` + (rows.length ? `<div class="table-wrap"><table class="tbl sh-tb"><thead><tr><th class="l">종목</th><th>현재가</th><th>공매도 점수</th><th class="l">국면</th><th>오늘 비중</th><th>잔고 비율</th><th>잔고 1주</th><th>잔고 20일</th><th>평균 단가 대비</th><th>되사기</th></tr></thead><tbody>${rows.map(({ s, a }) => `<tr data-shs="${esc(s.code)}">
+  box.innerHTML = `<p class="hint">${esc(L[2])} · ${rows.length}종목</p>` + (rows.length ? `<div class="table-wrap"><table class="tbl sh-tb"><thead><tr><th class="l">종목</th><th>현재가</th><th>공매도 점수</th><th>공매도 강도</th><th class="l">국면</th><th>오늘 비중</th><th>잔고 비율</th><th>잔고 1주</th><th>잔고 20일</th><th>공매도 평균 단가</th><th>평균 단가 대비</th><th>되사기</th></tr></thead><tbody>${rows.map(({ s, a }) => `<tr data-shs="${esc(s.code)}">
     <td class="l"><b>${esc(s.name)}</b> <small class="muted">${s.market === 'KOSPI' ? '코스피' : '코스닥'}</small></td>
     <td class="mono">${fmt(a.p)} <small class="${cls(a.P.chg)}">${pct(a.P.chg, 1)}</small></td>
     <td class="mono"><b class="${a.sc > 0 ? 'up' : a.sc < 0 ? 'down' : ''}">${a.sc > 0 ? '+' : ''}${a.sc}</b></td>
+    <td><span class="sh-ins i-${a.insL[0]}" title="${esc(a.insP.map(z => `${z[0]} ${Math.round(z[1])}/${z[2]}`).join(' · '))}"><span class="bar"><i style="width:${a.ins}%"></i></span><b>${a.ins}</b><small>${a.insL[1]}</small></span></td>
     <td class="l"><span class="sh-rg r-${a.regime[0]}">${esc(a.regime[1])}</span></td>
     <td class="mono">${a.x.w != null ? fmt(a.x.w, 1) + '%' : '–'}${a.wz >= 1.5 ? ` <small class="down">×${fmt(a.wz, 1)}</small>` : ''}</td>
     <td class="mono">${a.br != null ? fmt(a.br, 2) + '%' : '–'}</td>
     <td class="mono ${a.bqc > 0 ? 'down' : a.bqc < 0 ? 'up' : ''}">${a.bqc != null ? (a.bqc > 0 ? '+' : '') + fmt(a.bqc, 0) + '%' : '–'}</td>
     <td class="mono ${a.bqc20 > 0 ? 'down' : a.bqc20 < 0 ? 'up' : ''}">${a.bqc20 != null ? (a.bqc20 > 0 ? '+' : '') + fmt(a.bqc20, 0) + '%' : '–'}</td>
+    <td class="mono">${a.avgPx ? fmt(Math.round(a.avgPx)) + '원' : '–'}${a.avgLive ? `<small class="sh-live-t">실시간 추정 · 확정 ${fmt(Math.round(a.avgPx0))}</small>` : ''}</td>
     <td class="mono ${a.pl > 0 ? 'up' : a.pl < 0 ? 'down' : ''}">${a.pl != null ? (a.pl > 0 ? '+' : '') + fmt(a.pl, 1) + '%' : '–'}</td>
     <td class="mono">${a.dtc != null ? fmt(a.dtc, 1) + '일' : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">지금 이 조건에 맞는 종목이 없어요.</div>');
   $$('#shList [data-shs]').forEach(tr => tr.onclick = () => shSelect(tr.dataset.shs));
@@ -237,6 +255,8 @@ function shortChip() {
 }
 function initShort() {
   shortLoad(); setInterval(shortLoad, 300e3);
+  // 장중·장 마감 직후: 목록의 실시간 추정 평균 단가·손익을 1분마다 다시 계산(새로 받아오는 자료 없음 — 이미 들어온 실시간 가격·거래량 사용)
+  setInterval(() => { if (document.hidden) return; const t = $('#tab-short'); if (!t || !t.classList.contains('on')) return; const k = new Date(Date.now() + 9 * 3600e3), m = k.getUTCHours() * 60 + k.getUTCMinutes(), wd = k.getUTCDay(); if (wd >= 1 && wd <= 5 && m >= 540 && m <= 1110) { try { renderShortTab(); } catch (e) { } } }, 60e3);
   setInterval(() => { if (document.hidden) return; window.SH_TK = (window.SH_TK || 0) + 1; if (!(typeof svOn === 'function' && svOn()) || window.SH_TK % 3 === 0) shLiveTick(); }, 20e3);   // 절약 모드: 1분마다
   const go = () => { const q = ($('#shQ').value || '').trim(); if (!q) return; const h = findStocks(q); if (!h.length) { alert(`"${q}"과(와) 맞는 종목이 없어요`); return; } shSelect(h[0].code); };
   if ($('#shQ')) { $('#shGo').onclick = go; $('#shQ').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; }

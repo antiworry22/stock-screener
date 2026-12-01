@@ -1405,3 +1405,22 @@ tr.bx-ok td{background:rgba(22,163,74,.06)}
 .fs-wi input[type=number]{padding:4px 6px;width:70px}
 @media (max-width:600px){.fs-wi{grid-template-columns:90px 1fr 60px 14px}}
 .fs-wsum{font-size:13px;color:var(--muted);padding-left:2px}
+.sh-live{font-size:10.5px;font-weight:600;padding:1px 5px;border-radius:5px;background:#f59e0b;color:#fff;vertical-align:middle}
+.sh-live-t{display:block;font-size:10.5px;color:#d97706}
+.sh-ins{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.sh-ins .bar{position:relative;display:inline-block;width:56px;height:8px;border-radius:4px;background:rgba(127,127,127,.15);overflow:hidden}
+.sh-ins .bar i{position:absolute;left:0;top:0;bottom:0;background:rgba(127,127,127,.45)}
+.sh-ins b{font-size:12.5px;min-width:20px;text-align:right}
+.sh-ins small{font-size:11.5px;color:var(--muted)}
+.sh-ins.i-md .bar i,.sh-insbox.i-md em{background:#f59e0b}
+.sh-ins.i-hi .bar i,.sh-insbox.i-hi em{background:var(--down,#2563eb)}
+.sh-ins.i-vh .bar i,.sh-insbox.i-vh em{background:#1e3a8a}
+.sh-ins.i-md small{color:#d97706}.sh-ins.i-hi small,.sh-ins.i-vh small{color:var(--down,#2563eb);font-weight:700}
+.sh-insbox{display:grid;grid-template-columns:120px 1fr;gap:6px 16px;align-items:center;padding:10px 12px;border-radius:10px;background:rgba(127,127,127,.07);margin:8px 0}
+.sh-insbox>div{display:flex;flex-direction:column;align-items:center}
+.sh-insbox>div small{color:var(--muted)}.sh-insbox>div b{font-size:28px;line-height:1.1}.sh-insbox>div span{font-weight:700}
+.sh-insbox.i-vh>div span,.sh-insbox.i-hi>div span{color:var(--down,#2563eb)}.sh-insbox.i-md>div span{color:#d97706}
+.sh-insbox ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.sh-insbox li{display:grid;grid-template-columns:80px 1fr 50px;gap:8px;align-items:center;font-size:12.5px}
+.sh-insbox li i{height:8px;border-radius:4px;background:rgba(127,127,127,.12);overflow:hidden}.sh-insbox li em{display:block;height:100%;background:rgba(127,127,127,.45)}
+.sh-insbox .hint{grid-column:1/-1;margin:2px 0 0}
