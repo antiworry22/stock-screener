@@ -71,6 +71,35 @@ function rplProfile(bars, lo, hi, nb = 28) {
   return { nb, bin, lo, up, dn, tot, mx, poc, all, price: k => lo + (k + 0.5) * bin };
 }
 
+/* 입체 막대(매물대): 앞면 그라데이션 + 윗면·옆면(빛 받는 면/그늘진 면)으로 깊이감 */
+function rplShade(col, f) {   // f>0 밝게, f<0 어둡게
+  let r, g, b; const m = String(col).trim().match(/^#([0-9a-f]{6})$/i), m3 = String(col).trim().match(/^#([0-9a-f]{3})$/i), mr = String(col).match(/rgba?\(([^)]+)\)/);
+  if (m) { r = parseInt(m[1].slice(0, 2), 16); g = parseInt(m[1].slice(2, 4), 16); b = parseInt(m[1].slice(4, 6), 16); }
+  else if (m3) { r = parseInt(m3[1][0] + m3[1][0], 16); g = parseInt(m3[1][1] + m3[1][1], 16); b = parseInt(m3[1][2] + m3[1][2], 16); }
+  else if (mr) { [r, g, b] = mr[1].split(',').map(v => parseFloat(v)); } else return col;
+  const t = f > 0 ? 255 : 0, a = Math.abs(f); return `rgb(${Math.round(r + (t - r) * a)},${Math.round(g + (t - g) * a)},${Math.round(b + (t - b) * a)})`;
+}
+function rplBar3d(x, X0, y0, segs, hgt, alpha) {   // segs: [[너비, 색], ...] 왼쪽부터 이어 붙임
+  const tot = segs.reduce((p, z) => p + z[0], 0); if (tot < 0.5 || hgt < 1) return;
+  const d = Math.max(1.5, Math.min(5, hgt * 0.45)); let cx = X0;
+  x.globalAlpha = alpha;
+  segs.forEach(([w, col]) => { if (w < 0.3) return;
+    const gr = x.createLinearGradient(0, y0, 0, y0 + hgt); gr.addColorStop(0, rplShade(col, 0.35)); gr.addColorStop(0.45, col); gr.addColorStop(1, rplShade(col, -0.25));
+    x.fillStyle = gr; x.fillRect(cx, y0, w, hgt);
+    x.fillStyle = rplShade(col, 0.5); x.beginPath(); x.moveTo(cx, y0); x.lineTo(cx + d, y0 - d); x.lineTo(cx + w + d, y0 - d); x.lineTo(cx + w, y0); x.closePath(); x.fill();   // 윗면
+    cx += w; });
+  const last = segs.filter(z => z[0] >= 0.3).slice(-1)[0]; if (last) { x.fillStyle = rplShade(last[1], -0.4); x.beginPath(); x.moveTo(cx, y0); x.lineTo(cx + d, y0 - d); x.lineTo(cx + d, y0 + hgt - d); x.lineTo(cx, y0 + hgt); x.closePath(); x.fill(); }   // 옆면
+  x.globalAlpha = 1;
+}
+/* 공매도 거래량(일 단위 · 거래소가 장 마감 뒤 공개 · 최근 20거래일) */
+function rplShortMap() {
+  const s = S.data.stocks.find(z => z.code === RPL.code), x = s && s._short; if (!x || !x.d_h || !x.sv_h) return null;
+  const m = new Map(); x.d_h.forEach((d, i) => { if (x.sv_h[i] != null) m.set(String(d), x.sv_h[i]); }); return m.size ? m : null;
+}
+function rplShortOf(b, B, SM) { if (!SM) return null; let t = 0, hit = 0; const seen = new Set();
+  for (let j = b.i0; j <= b.i1; j++) { const d = B[j].d; if (seen.has(d)) continue; seen.add(d); if (SM.has(d)) { t += SM.get(d); hit++; } }
+  return hit ? { v: t, full: hit === seen.size } : null; }
+
 /* 그리기 */
 function rplColors() { const cs = getComputedStyle(document.documentElement), g = (n, f) => (cs.getPropertyValue(n) || '').trim() || f;
   return { up: g('--up', '#e11d48'), dn: g('--down', '#2563eb'), line: g('--line', 'rgba(127,127,127,.25)'), mut: g('--muted', '#6b7280'), txt: g('--text', g('--fg', '#111')), warn: g('--warn', '#d97706'), bg: g('--panel', g('--bg', '#fff')) }; }
@@ -92,12 +121,12 @@ function rplDraw() {
   const vpBars = RPL.vpMode === 'all' ? all : V, P = rplProfile(vpBars, lo, hi);
   const vx0 = W - vpW + 2, vmax = vpW - 6;
   for (let k = 0; k < P.nb; k++) { const y0 = Y(P.lo + (k + 1) * P.bin), y1 = Y(P.lo + k * P.bin), hgt = Math.max(1, y1 - y0 - 1), wu = P.up[k] / P.mx * vmax, wd = P.dn[k] / P.mx * vmax;
-    x.globalAlpha = k === P.poc ? 0.85 : 0.45; x.fillStyle = C.up; x.fillRect(vx0, y0, wu, hgt); x.fillStyle = C.dn; x.fillRect(vx0 + wu, y0, wd, hgt); }
+    rplBar3d(x, vx0, y0, [[wu * 0.92, C.up], [wd * 0.92, C.dn]], hgt, k === P.poc ? 1 : 0.7); }
   // 선 차트(또는 「겹쳐 보기」): 매물대를 차트 안에 가로 막대로 겹쳐 그림 — 왼쪽에서 오른쪽으로, 가장 두꺼운 곳이 화면 폭의 40%
   if (RPL.type === 'line' || RPL.vpOver) {
     const ow = (W - pL - pR) * 0.4, avg = P.all / P.nb, top4 = P.tot.map((t, k) => [t, k]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(z => z[1]);
     for (let k = 0; k < P.nb; k++) { const y0 = Y(P.lo + (k + 1) * P.bin), y1 = Y(P.lo + k * P.bin), hgt = Math.max(1, y1 - y0 - 1), wu = P.up[k] / P.mx * ow, wd = P.dn[k] / P.mx * ow, thick = P.tot[k] >= avg * 1.3;
-      x.globalAlpha = k === P.poc ? 0.32 : thick ? 0.22 : 0.12; x.fillStyle = C.up; x.fillRect(pL, y0, wu, hgt); x.fillStyle = C.dn; x.fillRect(pL + wu, y0, wd, hgt);
+      rplBar3d(x, pL, y0, [[wu, C.up], [wd, C.dn]], hgt, k === P.poc ? 0.42 : thick ? 0.3 : 0.16);
       if (top4.includes(k) && k !== P.poc && hgt >= 8) { x.globalAlpha = 0.8; x.fillStyle = C.mut; x.fillText(`${fmt(Math.round(P.price(k)))} · ${fmt(P.tot[k] / P.all * 100, 0)}%`, pL + wu + wd + 4, y0 + hgt / 2 + 4); } }
   }
   x.globalAlpha = 1; const pocY = Y(P.price(P.poc));
@@ -119,8 +148,13 @@ function rplDraw() {
   // 거래량
   const vmx = Math.max(...V.map(b => b.v), 1), vavg = k => { const g = all.indexOf(V[k]); const a = all.slice(Math.max(0, g - 20), g); return a.length ? a.reduce((p, q) => p + q.v, 0) / a.length : null; };
   x.fillStyle = C.mut; x.fillText('거래량', pL + 2, volT - 4);
+  const SM = rplIsMin(RPL.tf) ? null : rplShortMap(), Bb = rplIsMin(RPL.tf) ? RPL.base.min : RPL.base.day;
+  if (rplIsMin(RPL.tf)) { x.fillStyle = C.mut; x.fillText('· 공매도는 하루 단위로만 공개돼 분봉에는 표시하지 않아요 (일·주·월에서 보기)', pL + 46, volT - 4); }
+  else if (SM) { x.fillStyle = '#4c1d95'; x.fillRect(pL + 48, volT - 12, 9, 9); x.fillStyle = C.mut; x.fillText('공매도 거래량(최근 20거래일 · 진한 보라)', pL + 61, volT - 4); }
   V.forEach((b, i) => { const hgt = b.v / vmx * volH, px = X(i), av = vavg(i), surge = av && b.v >= av * 2;
     x.globalAlpha = surge ? 0.95 : 0.55; x.fillStyle = b.c >= b.o ? C.up : C.dn; x.fillRect(px - bw / 2, volT + volH - hgt, bw, hgt);
+    const sh = SM ? rplShortOf(b, Bb, SM) : null;
+    if (sh && sh.v > 0) { const sh_h = Math.min(hgt, sh.v / vmx * volH); x.globalAlpha = 0.95; x.fillStyle = '#4c1d95'; x.fillRect(px - bw * 0.32, volT + volH - sh_h, bw * 0.64, sh_h); }
     if (surge && cw >= 5) { x.globalAlpha = 1; x.fillStyle = C.warn; x.beginPath(); x.moveTo(px, volT + volH - hgt - 7); x.lineTo(px - 4, volT + volH - hgt - 1); x.lineTo(px + 4, volT + volH - hgt - 1); x.fill(); } });
   x.globalAlpha = 1;
   // 시간축
@@ -135,10 +169,11 @@ function rplInfo(all, P, L) {
   for (let k = 0; k < P.nb; k++) { const p = P.price(k), sh = P.tot[k] / P.all * 100; if (sh < 100 / P.nb * 1.3) continue; if (p > px * 1.01) above.push({ p, sh }); else if (p < px * 0.99) below.push({ p, sh }); }
   above.sort((a, b) => a.p - b.p); below.sort((a, b) => b.p - a.p);
   const B = rplIsMin(RPL.tf) ? RPL.base.min : RPL.base.day, pct = RPL.i1 > RPL.i0 ? (RPL.cur - RPL.i0) / (RPL.i1 - RPL.i0) * 100 : 100;
+  const SMi = rplIsMin(RPL.tf) ? null : rplShortMap(), shL = SMi ? rplShortOf(L, B, SMi) : null;
   $('#rplInfo').innerHTML = `<div class="rpl-now"><b>${esc(rplLabel(L.k, RPL.tf))}</b>${RPL.cur < RPL.i1 ? '<span class="rpl-forming">봉 만드는 중</span>' : ''}
       <span>시 ${fmt(L.o)} · 고 ${fmt(L.h)} · 저 ${fmt(L.l)} · 종 <b class="${cls(L.c - L.o)}">${fmt(L.c)}</b></span>
       <span>직전 봉 대비 <b class="${cls(chg)}">${rplP(chg)}</b></span>
-      <span>거래량 ${rplVol(L.v)} <small>(직전 대비 <b class="${cls(vchg)}">${rplP(vchg)}</b>${vavg ? ` · 최근 20봉 평균의 <b class="${L.v >= vavg * 2 ? 'up' : ''}">${fmt(L.v / vavg, 1)}배</b>` : ''})</small></span></div>
+      <span>거래량 ${rplVol(L.v)} <small>(직전 대비 <b class="${cls(vchg)}">${rplP(vchg)}</b>${vavg ? ` · 최근 20봉 평균의 <b class="${L.v >= vavg * 2 ? 'up' : ''}">${fmt(L.v / vavg, 1)}배</b>` : ''})</small></span>${shL ? `<span>공매도 <b style="color:#6d28d9">${rplVol(shL.v)}</b> <small>(거래량의 ${L.v ? fmt(shL.v / L.v * 100, 1) : '–'}%${shL.full ? '' : ' · 일부 날짜만'})</small></span>` : rplIsMin(RPL.tf) ? '' : '<span class="muted"><small>공매도: 이 봉은 공개 자료(최근 20거래일) 밖</small></span>'}</div>
     <div class="rpl-vp"><span>최대 매물대 <b>${fmt(Math.round(P.price(P.poc)))}원</b> (거래 ${fmt(P.tot[P.poc] / P.all * 100, 0)}%) — 지금가 ${px >= P.price(P.poc) ? '<b class="up">위</b>: 지지로 작용하기 쉬움' : '<b class="down">아래</b>: 돌파 전까지 저항'}</span>
       <span>위쪽 매물(저항) ${above.slice(0, 2).map(z => `<b>${fmt(Math.round(z.p))}</b>(${fmt(z.sh, 0)}%)`).join(' · ') || '두꺼운 매물 없음 — 가볍게 오를 수 있는 구간'}</span>
       <span>아래쪽 매물(지지) ${below.slice(0, 2).map(z => `<b>${fmt(Math.round(z.p))}</b>(${fmt(z.sh, 0)}%)`).join(' · ') || '두꺼운 매물 없음 — 밀리면 빠르게 빠질 수 있음'}</span>
