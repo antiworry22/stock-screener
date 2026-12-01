@@ -9,7 +9,8 @@
 const FS = { busy: false, last: null, lt: 0, open: new Set(), n: 40 };
 /* 비율(가중치): 화면에서 바꾸면 합이 100이 되게 맞춰 저장 */
 const FS_PRESET = [['기본', 40, 30, 30], ['균등', 34, 33, 33], ['주도주 중심', 60, 20, 20], ['수급(세력) 중심', 25, 50, 25], ['단기 신호 중심', 25, 25, 50]];
-function fsW() { const w = (typeof store !== 'undefined' && store.get('fsW', null)) || [40, 30, 30]; const t = w[0] + w[1] + w[2] || 1; return w.map(v => v / t); }
+function fsWRaw() { const w = (typeof store !== 'undefined' && store.get('fsW', null)) || [40, 30, 30]; return [0, 1, 2].map(i => Math.max(0, Math.min(100, Math.round(+w[i] || 0)))); }
+function fsW() { const w = fsWRaw(), t = w[0] + w[1] + w[2]; return t ? w.map(v => v / t) : [1 / 3, 1 / 3, 1 / 3]; }
 const fsP = v => v == null || !isFinite(v) ? '–' : `${v > 0 ? '+' : ''}${fmt(v, Math.abs(v) < 10 ? 1 : 0)}%`;
 const FS_ACT = {
   pull: ['눌림 매수 — 지금 구간', 'good', '주도주 20일선 눌림 + 수급·신호 확인'],
@@ -113,7 +114,7 @@ async function renderFs(force) {
   const box = $('#fsBody'); if (!box || !S.data) return;
   const D = !force && FS.last && Date.now() - FS.lt < 30e3 ? FS.last : await fsCompute(); if (!D) return;
   const open = typeof kcOpenMkt === 'function' && kcOpenMkt(), miss = Object.entries(D.have).filter(([, v]) => !v).map(([k]) => ({ k: '주도주', x: '세력', c: '조건검색' })[k]);
-  const W3 = fsW().map(v => Math.round(v * 100)); const sub = $('#fsSub'); if (sub) sub.textContent = `주도주(무엇을) ${W3[0]}% × 세력(누가) ${W3[1]}% × 조건검색(언제) ${W3[2]}% — 세 기능의 논리를 하나로`;
+  const W3 = fsWRaw(); const sub = $('#fsSub'); if (sub) sub.textContent = `주도주(무엇을) ${W3[0]}% × 세력(누가) ${W3[1]}% × 조건검색(언제) ${W3[2]}% — 세 기능의 논리를 하나로`;
   $('#fsMeta').innerHTML = `${open ? '<span class="gov-live"></span> 장중 — ' : ''}${D.at} 계산${miss.length ? ` · ${miss.join('·')} 자료 준비 중` : ''}`;
   // 시장 환경
   const mk = D.mk || {}, ms = ['KOSPI', 'KOSDAQ'].filter(m => mk[m]).map(m => `${m === 'KOSPI' ? '코스피' : '코스닥'} <b class="${mk[m].st[0] === 'up' ? 'up' : mk[m].st[0] === 'down' ? 'down' : ''}">${esc(mk[m].st[1])}</b>`);
@@ -149,14 +150,22 @@ async function fsLoop(force) {
   FS.busy = true; try { await renderFs(true); } catch (e) { console.error(e); } FS.busy = false;
 }
 function fsWUi() {
-  const box = $('#fsWBox'); if (!box) return; const w = fsW().map(v => Math.round(v * 100));
-  box.innerHTML = `<div class="fs-w">${[['주도주', '무엇을'], ['세력', '누가'], ['조건검색', '언제']].map(([t, d], i) => `<label class="fs-wi"><span>${t} <small>(${d})</small></span><input type="range" min="0" max="100" step="5" value="${w[i]}" data-fsw="${i}"><input type="number" min="0" max="100" step="1" value="${w[i]}" data-fswn="${i}" class="inp"><b>%</b></label>`).join('')}
-    <div class="row gap wrap fs-wp">${FS_PRESET.map(([t, a, b, c]) => `<button class="chip ${w[0] === a && w[1] === b && w[2] === c ? 'on' : ''}" data-fsp="${a},${b},${c}">${t} ${a}·${b}·${c}</button>`).join('')}<span class="hint">한 칸을 바꾸면 나머지 두 칸이 비율대로 맞춰져 합이 100%가 돼요 · 이 브라우저에 저장</span></div></div>`;
-  const set = (i, v) => { const cur = fsW().map(x => x * 100); v = Math.max(0, Math.min(100, Math.round(+v || 0))); const rest = 100 - v, o = [0, 1, 2].filter(k => k !== i), os = cur[o[0]] + cur[o[1]];
-    const nw = [0, 0, 0]; nw[i] = v; nw[o[0]] = os > 0 ? Math.round(rest * cur[o[0]] / os) : Math.round(rest / 2); nw[o[1]] = rest - nw[o[0]]; store.set('fsW', nw); setTimeout(() => { fsWUi(); renderFs(true); }, 0); };
-  $$('#fsWBox [data-fsw]').forEach(el => { el.oninput = () => { const n = $(`#fsWBox [data-fswn="${el.dataset.fsw}"]`); if (n) n.value = el.value; }; el.onchange = () => set(+el.dataset.fsw, el.value); });
-  $$('#fsWBox [data-fswn]').forEach(el => el.onchange = () => set(+el.dataset.fswn, el.value));
-  $$('#fsWBox [data-fsp]').forEach(b => b.onclick = () => { store.set('fsW', b.dataset.fsp.split(',').map(Number)); fsWUi(); renderFs(true); });
+  const box = $('#fsWBox'); if (!box) return; const w = fsWRaw();
+  box.innerHTML = `<div class="fs-w">${[['주도주', '무엇을'], ['세력', '누가'], ['조건검색', '언제']].map(([t, d], i) => `<label class="fs-wi"><span>${t} <small>(${d})</small></span><input type="range" min="0" max="100" step="1" value="${w[i]}" data-fsw="${i}"><input type="number" min="0" max="100" step="1" value="${w[i]}" data-fswn="${i}" class="inp"><b>%</b></label>`).join('')}
+    <div class="fs-wsum" id="fsWSum"></div>
+    <div class="row gap wrap fs-wp">${FS_PRESET.map(([t, a, b, c]) => `<button class="chip ${w[0] === a && w[1] === b && w[2] === c ? 'on' : ''}" data-fsp="${a},${b},${c}">${t} ${a}·${b}·${c}</button>`).join('')}<span class="hint">세 칸을 각각 따로 정해요 — 한 칸을 바꿔도 다른 칸은 그대로 · 이 브라우저에 저장</span></div></div>`;
+  const sum = () => { const v = $$('#fsWBox [data-fswn]').map(el => Math.max(0, Math.min(100, Math.round(+el.value || 0)))), t = v[0] + v[1] + v[2], el = $('#fsWSum'); if (!el) return;
+    el.innerHTML = t === 100 ? `합계 <b>100%</b>` : t === 0 ? `<span class="bad-t">합계 0% — 세 칸이 모두 0이면 같은 비율(33·33·33)로 계산해요</span>` : `합계 <b class="${t > 100 ? 'up' : 'down'}">${t}%</b> — 합이 100이 아니어서 입력한 비율대로 나눠 반영해요(실제 반영 ${v.map(x => fmt(x / t * 100, 0)).join(' : ')})`; };
+  let tmr = null;
+  const save = () => { const v = $$('#fsWBox [data-fswn]').map(el => Math.max(0, Math.min(100, Math.round(+el.value || 0)))); store.set('fsW', v); sum();
+    const sub = $('#fsSub'); if (sub) sub.textContent = `주도주(무엇을) ${v[0]}% × 세력(누가) ${v[1]}% × 조건검색(언제) ${v[2]}% — 세 기능의 논리를 하나로`;
+    $$('#fsWBox [data-fsp]').forEach(b => b.classList.toggle('on', b.dataset.fsp === v.join(',')));
+    clearTimeout(tmr); tmr = setTimeout(() => renderFs(true), 250); };
+  $$('#fsWBox [data-fsw]').forEach(el => el.oninput = () => { const n = $(`#fsWBox [data-fswn="${el.dataset.fsw}"]`); if (n) n.value = el.value; save(); });
+  $$('#fsWBox [data-fswn]').forEach(el => { el.oninput = () => { const v = Math.max(0, Math.min(100, Math.round(+el.value || 0))), r = $(`#fsWBox [data-fsw="${el.dataset.fswn}"]`); if (r) r.value = v; save(); };
+    el.onchange = () => { el.value = Math.max(0, Math.min(100, Math.round(+el.value || 0))); save(); }; });
+  $$('#fsWBox [data-fsp]').forEach(b => b.onclick = () => { const v = b.dataset.fsp.split(',').map(Number); $$('#fsWBox [data-fswn]').forEach((el, i) => el.value = v[i]); $$('#fsWBox [data-fsw]').forEach((el, i) => el.value = v[i]); save(); });
+  sum();
 }
 function initFs() {
   fsWUi();
