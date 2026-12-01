@@ -7,7 +7,9 @@ function tvrRows() {
   const all = typeof volAll === 'function' ? volAll() : new Map();
   const rows = S.data.stocks.filter(s => s.tvalue > 0).map(s => {
     const L = s._vlive, a = all.get(s.code);
-    return { s, tv: s.tvalue, chg: L && L.chg != null ? L.chg : s.chg, px: L ? L.c : s.close, a, rv: a ? a.rv : s.tv_ratio, turn: s.mcap ? s.tvalue / s.mcap * 100 : null };
+    // 전일 거래대금: 일봉의 바로 앞 봉(종가×거래량). 장중엔 오늘 봉이 맨 끝에 붙어 있어 그 앞이 어제
+    const C = s.spark, V = s.spark_vol, n = C ? C.length : 0, pv = n >= 2 && C[n - 2] && V[n - 2] ? C[n - 2] * V[n - 2] / 1e8 : null;
+    return { s, tv: s.tvalue, pv, dv: pv ? (s.tvalue / pv - 1) * 100 : null, chg: L && L.chg != null ? L.chg : s.chg, px: L ? L.c : s.close, a, rv: a ? a.rv : s.tv_ratio, turn: s.mcap ? s.tvalue / s.mcap * 100 : null };
   }).sort((x, y) => y.tv - x.tv);
   const sum = rows.reduce((p, r) => p + r.tv, 0);
   rows.forEach((r, i) => { r.rank = i + 1; r.share = sum ? r.tv / sum * 100 : null; });
@@ -32,12 +34,12 @@ function tvrRead(r) {
 function tvrTable(rows, compact) {
   const mv = r => r.mv == null ? '' : r.mv === 'new' ? '<span class="rec-mv up">NEW</span>' : r.mv > 0 ? `<span class="rec-mv up">▲${r.mv}</span>` : r.mv < 0 ? `<span class="rec-mv down">▼${-r.mv}</span>` : '';
   const live = typeof VOL !== 'undefined' && VOL.liveTime;
-  return `<table class="clx-tb tvr-tb"><thead><tr><th>순위</th><th>종목</th><th>현재가</th><th>${live ? '지금까지 거래대금' : '거래대금'}</th>${compact ? '' : '<th>평소 대비</th><th>시장 비중</th><th>회전율</th>'}<th>해석</th></tr></thead><tbody>
+  return `<table class="clx-tb tvr-tb"><thead><tr><th>순위</th><th>종목</th><th>현재가</th><th>${live ? '지금까지 거래대금' : '거래대금'}</th>${compact ? '' : `<th>전일 대비</th><th>평소 대비</th>`}${compact ? '' : '<th>시장 비중</th><th>회전율</th>'}<th>해석</th></tr></thead><tbody>
     ${rows.map(r => { const [c, t] = tvrRead(r); return `<tr data-an="${esc(r.s.code)}"><td class="mono"><b>${r.rank}</b>${mv(r)}</td>
       <td><b>${esc(r.s.name)}</b> <small class="muted">${r.s.market === 'KOSPI' ? '코스피' : '코스닥'}${compact || !r.s.sector || r.s.sector === '기타' ? '' : ' · ' + esc(r.s.sector)}</small></td>
       <td class="mono">${fmt(r.px)} <small class="${cls(r.chg)}">${pct(r.chg, 1)}</small></td>
       <td class="mono"><b>${typeof vEok === 'function' ? vEok(r.tv) : fmt(r.tv, 0) + '억'}</b></td>
-      ${compact ? '' : `<td class="mono ${(r.rv || 0) >= 2 ? 'up' : ''}">${r.rv != null ? fmt(r.rv, 1) + '배' : '–'}</td><td class="mono">${r.share != null ? fmt(r.share, 1) + '%' : '–'}</td><td class="mono">${r.turn != null ? fmt(r.turn, 2) + '%' : '–'}</td>`}
+      ${compact ? '' : `<td class="mono ${r.dv == null ? '' : r.dv >= 0 ? 'up' : 'down'}">${r.dv == null ? '–' : `${r.dv > 0 ? '+' : ''}${fmt(r.dv, Math.abs(r.dv) < 10 ? 1 : 0)}%`}<small class="muted" style="display:block">전일 ${r.pv ? (typeof vEok === 'function' ? vEok(r.pv) : fmt(r.pv, 0) + '억') : '–'}</small></td><td class="mono ${(r.rv || 0) >= 2 ? 'up' : ''}">${r.rv != null ? fmt(r.rv, 1) + '배' : '–'}</td><td class="mono">${r.share != null ? fmt(r.share, 1) + '%' : '–'}</td><td class="mono">${r.turn != null ? fmt(r.turn, 2) + '%' : '–'}</td>`}
       <td><span class="tvr-t ${c}">${esc(t)}</span></td></tr>`; }).join('')}</tbody></table>`;
 }
 function renderTvRank() {
@@ -55,7 +57,7 @@ function renderTvRank() {
         <select class="inp small" id="tvrM"><option value="all">코스피+코스닥</option><option value="KOSPI">코스피</option><option value="KOSDAQ">코스닥</option></select>
         <select class="inp small" id="tvrD"><option value="all">상승·하락 모두</option><option value="up">오른 종목만</option><option value="down">내린 종목만</option></select>
         <select class="inp small" id="tvrN"><option>20</option><option selected>30</option><option>50</option><option>100</option></select></div></div>
-      <div class="hint">분석 대상 ${rows.length}종목 거래대금 합계 ${typeof vEok === 'function' ? vEok(sum) : fmt(sum, 0) + '억'} · 상위 10종목이 ${sum ? fmt(top10 / sum * 100, 0) : '-'}% 차지${TVR.prevKey ? ` · ▲▼ = ${esc(String(TVR.prevKey).slice(11) || TVR.prevKey)} 대비 순위 변화` : ''}. 거래대금이 많다는 건 '지금 시장의 돈이 몰리는 곳'이라는 뜻이고, 오르면서 몰리면 매수세, 내리면서 몰리면 매도세예요.</div>
+      <div class="hint">분석 대상 ${rows.length}종목 거래대금 합계 ${typeof vEok === 'function' ? vEok(sum) : fmt(sum, 0) + '억'} · 상위 10종목이 ${sum ? fmt(top10 / sum * 100, 0) : '-'}% 차지${live ? ' · 전일 대비 = 오늘 지금까지 쌓인 거래대금 ÷ 어제 하루 거래대금(장중엔 아직 덜 쌓여 낮게 나와요)' : ' · 전일 대비 = 오늘 거래대금 ÷ 어제 거래대금'}${TVR.prevKey ? ` · ▲▼ = ${esc(String(TVR.prevKey).slice(11) || TVR.prevKey)} 대비 순위 변화` : ''}. 거래대금이 많다는 건 '지금 시장의 돈이 몰리는 곳'이라는 뜻이고, 오르면서 몰리면 매수세, 내리면서 몰리면 매도세예요.</div>
       ${q ? `<p class="hint">「${esc(q)}」 검색 결과 ${f.length}종목 — 순위는 전체 ${rows.length}종목 중 거래대금 순위(시장·상승하락·개수 선택과 관계없이)</p>` : ''}
       ${f.length ? tvrTable(q ? f.slice(0, 100) : f.slice(0, TVR.n), false) : `<div class="empty">「${esc(q)}」와(과) 맞는 종목이 거래대금 순위에 없어요.</div>`}`;
     const qi = $('#tvrQ'); qi.value = TVR.q;
