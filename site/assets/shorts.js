@@ -222,9 +222,12 @@ function renderShortTab() {
   const all = shAll();
   const L = SH_LISTS.find(x => x[0] === SHORT.list) || SH_LISTS[0];
   $('#shChips').innerHTML = SH_LISTS.map(([k, n, d, f]) => `<button class="chip ${k === L[0] ? 'on' : ''}" data-shl="${k}" title="${esc(d)}">${n} <b>${all.filter(r => { try { return f(r.a); } catch (e) { return false; } }).length}</b></button>`).join('');
-  $$('#shChips [data-shl]').forEach(b => b.onclick = () => { SHORT.list = b.dataset.shl; renderShortTab(); });
-  const rows = all.filter(r => { try { return L[3](r.a); } catch (e) { return false; } }).sort((p, q) => { try { return L[4](p.a, q.a); } catch (e) { return 0; } }).slice(0, 60);
-  box.innerHTML = `<p class="hint">${esc(L[2])} · ${rows.length}종목</p>` + (rows.length ? `<div class="table-wrap"><table class="tbl sh-tb"><thead><tr><th class="l">종목</th><th>현재가</th><th>공매도 점수</th><th>공매도 강도</th><th class="l">국면</th><th>오늘 비중</th><th>잔고 비율</th><th>잔고 1주</th><th>잔고 20일</th><th>공매도 평균 단가</th><th>평균 단가 대비</th><th>되사기</th></tr></thead><tbody>${rows.map(({ s, a }) => `<tr data-shs="${esc(s.code)}">
+  $$('#shChips [data-shl]').forEach(b => b.onclick = () => { SHORT.list = b.dataset.shl; const f = $('#shF'); if (f) f.value = ''; renderShortTab(); });
+  const fq = ($('#shF') && $('#shF').value || '').trim();
+  const rows = fq ? all.filter(r => typeof stkHit === 'function' ? stkHit(r.s, fq) : r.s.name.includes(fq) || r.s.code.includes(fq)).sort((p, q) => p.s.name.length - q.s.name.length).slice(0, 60)
+    : all.filter(r => { try { return L[3](r.a); } catch (e) { return false; } }).sort((p, q) => { try { return L[4](p.a, q.a); } catch (e) { return 0; } }).slice(0, 60);
+  if (fq) $$('#shChips [data-shl]').forEach(b => b.classList.remove('on'));
+  box.innerHTML = `<p class="hint">${fq ? `「${esc(fq)}」 검색 결과 · ${rows.length}종목 (위 목록 조건과 관계없이 공매도 자료가 있는 전체 종목에서 찾음 · 줄을 누르면 자세히)` : `${esc(L[2])} · ${rows.length}종목`}</p>` + (rows.length ? `<div class="table-wrap"><table class="tbl sh-tb"><thead><tr><th class="l">종목</th><th>현재가</th><th>공매도 점수</th><th>공매도 강도</th><th class="l">국면</th><th>오늘 비중</th><th>잔고 비율</th><th>잔고 1주</th><th>잔고 20일</th><th>공매도 평균 단가</th><th>평균 단가 대비</th><th>되사기</th></tr></thead><tbody>${rows.map(({ s, a }) => `<tr data-shs="${esc(s.code)}">
     <td class="l"><b>${esc(s.name)}</b> <small class="muted">${s.market === 'KOSPI' ? '코스피' : '코스닥'}</small></td>
     <td class="mono">${fmt(a.p)} <small class="${cls(a.P.chg)}">${pct(a.P.chg, 1)}</small></td>
     <td class="mono"><b class="${a.sc > 0 ? 'up' : a.sc < 0 ? 'down' : ''}">${a.sc > 0 ? '+' : ''}${a.sc}</b></td>
@@ -236,7 +239,7 @@ function renderShortTab() {
     <td class="mono ${a.bqc20 > 0 ? 'down' : a.bqc20 < 0 ? 'up' : ''}">${a.bqc20 != null ? (a.bqc20 > 0 ? '+' : '') + fmt(a.bqc20, 0) + '%' : '–'}</td>
     <td class="mono">${a.avgPx ? fmt(Math.round(a.avgPx)) + '원' : '–'}${a.avgLive ? `<small class="sh-live-t">실시간 추정 · 확정 ${fmt(Math.round(a.avgPx0))}</small>` : ''}</td>
     <td class="mono ${a.pl > 0 ? 'up' : a.pl < 0 ? 'down' : ''}">${a.pl != null ? (a.pl > 0 ? '+' : '') + fmt(a.pl, 1) + '%' : '–'}</td>
-    <td class="mono">${a.dtc != null ? fmt(a.dtc, 1) + '일' : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">지금 이 조건에 맞는 종목이 없어요.</div>');
+    <td class="mono">${a.dtc != null ? fmt(a.dtc, 1) + '일' : '–'}</td></tr>`).join('')}</tbody></table></div>` : (fq ? `<div class="empty">「${esc(fq)}」와(과) 맞는 종목이 공매도 자료에 없어요.</div>` : '<div class="empty">지금 이 조건에 맞는 종목이 없어요.</div>'));
   $$('#shList [data-shs]').forEach(tr => tr.onclick = () => shSelect(tr.dataset.shs));
   if (SHORT.sel) shSelect(SHORT.sel, true);
 }
@@ -254,6 +257,7 @@ function shortChip() {
   return `공매도 <b>${SHORT.st ? '수집 오류' : '대기'}</b> <small>${SHORT.st ? esc(SHORT.st.msg || '') : '평일 저녁 수집'}</small>`;
 }
 function initShort() {
+  const sf = $('#shF'); if (sf) { let t = null; sf.oninput = () => { clearTimeout(t); t = setTimeout(renderShortTab, 200); }; }
   shortLoad(); setInterval(shortLoad, 300e3);
   // 장중·장 마감 직후: 목록의 실시간 추정 평균 단가·손익을 1분마다 다시 계산(새로 받아오는 자료 없음 — 이미 들어온 실시간 가격·거래량 사용)
   setInterval(() => { if (document.hidden) return; const t = $('#tab-short'); if (!t || !t.classList.contains('on')) return; const k = new Date(Date.now() + 9 * 3600e3), m = k.getUTCHours() * 60 + k.getUTCMinutes(), wd = k.getUTCDay(); if (wd >= 1 && wd <= 5 && m >= 540 && m <= 1110) { try { renderShortTab(); } catch (e) { } } }, 60e3);
