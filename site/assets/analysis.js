@@ -2,6 +2,8 @@
 'use strict';
 
 function normName(x) { return String(x || '').replace(/\s/g, '').toLowerCase(); }
+/* 종목 찾기 공통: 대소문자·띄어쓰기 구분 없이(sk → SK하이닉스, sk 하이닉스 → SK하이닉스) 이름·코드·(선택)업종 */
+function stkHit(s, q, extra) { const n = normName(q); if (!n) return true; return normName(s.name).includes(n) || String(s.code).includes(n) || (extra != null && normName(extra).includes(n)); }
 function findStocks(q) {
   const n = normName(q); if (!n) return [];
   const st = S.data.stocks;

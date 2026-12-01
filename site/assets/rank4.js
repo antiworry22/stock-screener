@@ -152,7 +152,7 @@ function renderRank4() {
   const box = $('#r4Body'); if (!box || !S.data) return;
   const D = R4.last && Date.now() - R4.lt < 20e3 ? R4.last : r4Compute(); if (!D) return;
   const L = D[R4.mkt] || [], q = ($('#r4Q') && $('#r4Q').value || '').trim();
-  const rows = q ? L.filter(r => r.s.name.includes(q) || r.s.code.includes(q)) : L.slice(0, R4.n || 50);
+  const rows = q ? L.filter(r => stkHit(r.s, q)) : L.slice(0, R4.n || 50);
   const meta = $('#r4Meta'); if (meta) meta.innerHTML = `${r4Open() ? '<span class="gov-live"></span> ' : ''}${D.at} 계산 · ${D.live ? '업종 실시간 시세(1분) 반영' : '15분 시세 기준'}${D.oldT ? ` · 순위 변화는 ${D.oldT} 대비` : ''}`;
   const top = L.slice(0, 3);
   $('#r4Sum').innerHTML = `<div class="r4-top">${top.map(r => { const G = r4Grade(r.total); return `<div class="r4-tc" data-r4an="${esc(r.s.code)}"><span class="r4-tr">${r.rank}위</span><b>${esc(r.s.name)}</b><span class="r4-tot r4g${G[0]}">${fmt(r.total, 1)}</span><small class="${cls(r.chg)}">${r4P(r.chg)}</small><p>${esc(r4Line(r))}</p></div>`; }).join('')}</div>`;

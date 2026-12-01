@@ -84,7 +84,7 @@ function renderOverlap() {
   const box = $('#ovBody'); if (!box || !S.data) return;
   const D = OV.last && Date.now() - OV.lt < 30e3 ? OV.last : ovCompute(); if (!D) return;
   const cfg = D.cfg, L = D.rows.filter(r => r.n >= cfg.min), q = ($('#ovQ') && $('#ovQ').value || '').trim();
-  const rows = q ? D.rows.filter(r => r.s.name.includes(q) || r.s.code.includes(q)) : L;
+  const rows = q ? D.rows.filter(r => stkHit(r.s, q)) : L;
   const meta = $('#ovMeta'); if (meta) meta.innerHTML = `${typeof kcOpenMkt === 'function' && kcOpenMkt() ? '<span class="gov-live"></span> ' : ''}${D.at} 계산 · 1분마다 다시 계산`;
   $('#ovSum').innerHTML = `<div class="ov-src">${OV_SRC.map(([k, n, tab]) => `<button class="ov-sc ${cfg.on[k] ? 'on' : ''}" data-ovtab="${tab}" title="${esc(n)} 탭 열기"><small>${esc(n)}</small><b>${D.ready[k] ? fmt(D.cnt[k]) : '…'}</b><span>${cfg.on[k] ? '종목 뽑힘' : '비교에서 뺌'}</span></button>`).join('')}</div>
     <div class="ov-dist">${[5, 4, 3, 2].filter(n => n <= D.on.length).map(n => `<button class="chip ${cfg.min === n ? 'on' : ''}" data-ovmin="${n}">${n === D.on.length ? `${n}곳 모두` : `${n}곳 이상`} <b>${D.rows.filter(r => r.n >= n).length}</b></button>`).join('')}</div>`;

@@ -130,7 +130,7 @@ async function renderFs(force) {
   const cnt = a => D.rows.filter(r => r.act === a).length;
   $('#fsActs').innerHTML = `<div class="kj-ns">${['pull', 'brk', 'hot', 'near'].map(a => `<div><small>${FS_ACT[a][0]}</small><b class="${a === 'pull' && cnt(a) ? 'up' : ''}">${cnt(a)}</b></div>`).join('')}</div>`;
   const f = { act: $('#fsFa').value, ag: +$('#fsFg').value, mkt: $('#fsFm').value, q: ($('#fsQ').value || '').trim() };
-  let L = D.rows.filter(r => (f.mkt === 'all' || r.s.market === f.mkt) && (f.q ? (r.s.name.includes(f.q) || r.s.code.includes(f.q)) : (r.agree >= f.ag && (f.act === 'all' ? r.act !== 'avoid' : r.act === f.act))));
+  let L = D.rows.filter(r => (f.mkt === 'all' || r.s.market === f.mkt) && (f.q ? stkHit(r.s, f.q) : (r.agree >= f.ag && (f.act === 'all' ? r.act !== 'avoid' : r.act === f.act))));
   if ($('#fsFo').value === 'sc') L = L.slice().sort((a, b) => b.sc - a.sc);
   box.innerHTML = L.length ? `<div class="table-wrap"><table class="tbl kj-tb fs-tb"><thead><tr><th>#</th><th class="l">종목</th><th>현재가</th><th>융합 점수</th><th>세 기능</th><th>주도주</th><th>세력</th><th>조건</th><th class="l">행동</th></tr></thead><tbody>${L.slice(0, FS.n).map((r, i) => {
       const A = FS_ACT[r.act], op = FS.open.has(r.s.code);

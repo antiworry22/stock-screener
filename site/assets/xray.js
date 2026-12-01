@@ -152,7 +152,7 @@ function renderXr() {
   const live = typeof kcOpenMkt === 'function' && kcOpenMkt();
   $('#xrMeta').innerHTML = `${live ? '<span class="gov-live"></span> 장중 — ' : ''}${D.at} 계산 · ${D.rows.length}종목${D.hasFlow ? '' : ' · 투자자별 수급 불러오는 중(세력강도 추정 대기)'}`;
   const f = { mkt: $('#xrFm').value, v: $('#xrFv').value, sort: $('#xrFo').value, q: ($('#xrQ').value || '').trim() };
-  let L = D.rows.filter(r => (f.mkt === 'all' || r.s.market === f.mkt) && (f.q ? (r.s.name.includes(f.q) || r.s.code.includes(f.q)) :
+  let L = D.rows.filter(r => (f.mkt === 'all' || r.s.market === f.mkt) && (f.q ? stkHit(r.s, f.q) :
     f.v === 'rec' ? r.rec : f.v === 'go' ? r.vd === 'go' : f.v === 'spike' ? (r.quiet && r.spikeOk) : f.v === 'str' ? r.strOk && r.chg > 0 : f.v === 'big' ? r.spike >= D.cfg.tv : true));
   const cmp = { score: (a, b) => b.score - a.score, str: (a, b) => (b.str ?? -1) - (a.str ?? -1), tv: (a, b) => b.spike - a.spike, mul: (a, b) => (b.mul || 0) - (a.mul || 0), chg: (a, b) => (b.chg || 0) - (a.chg || 0) }[f.sort];
   L = f.v === 'rec' && f.sort === 'score' && !f.q ? L.sort((a, b) => b.met - a.met || b.score - a.score) : L.sort(cmp);

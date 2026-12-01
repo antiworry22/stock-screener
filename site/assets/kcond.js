@@ -194,7 +194,7 @@ function renderKc() {
   const box = $('#kcBody'); if (!box || !S.data) return;
   const D = KC.last && Date.now() - KC.lt < 30e3 ? KC.last : kcCompute(); if (!D) return;
   const f = { mkt: $('#kcMkt') ? $('#kcMkt').value : 'all', lvl: $('#kcLvl') ? $('#kcLvl').value : 'all', sort: $('#kcSort') ? $('#kcSort').value : 'score', q: ($('#kcQ') && $('#kcQ').value || '').trim(), tv: +($('#kcTv') && $('#kcTv').value || 0) };
-  let L = D.rows.filter(r => (f.mkt === 'all' || r.s.market === f.mkt) && (f.lvl === 'all' ? r.E.all : f.lvl === 'n1' ? r.E.pass >= r.E.need - 1 : r.E.pass >= r.E.need - 2) && (!f.q || r.s.name.includes(f.q) || r.s.code.includes(f.q) || String(r4SecName(r.s)).includes(f.q)) && (!f.tv || (r.tvr || 0) >= f.tv));
+  let L = D.rows.filter(r => (f.mkt === 'all' || r.s.market === f.mkt) && (f.lvl === 'all' ? r.E.all : f.lvl === 'n1' ? r.E.pass >= r.E.need - 1 : r.E.pass >= r.E.need - 2) && (!f.q || stkHit(r.s, f.q, r4SecName(r.s))) && (!f.tv || (r.tvr || 0) >= f.tv));
   const cmp = { score: (a, b) => (b.E.all - a.E.all) || b.total - a.total, chg: (a, b) => b.E.chg - a.E.chg, tvr: (a, b) => (b.tvr || 0) - (a.tvr || 0), hist: (a, b) => b.s2 - a.s2 || b.total - a.total }[f.sort];
   L = L.slice().sort(cmp);
   const all = D.rows.filter(r => r.E.all), bt = D.bt;

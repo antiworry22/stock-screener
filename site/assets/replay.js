@@ -222,7 +222,7 @@ async function rplApply(reset) {
 }
 async function rplOpen(q) {
   q = String(q || '').trim(); if (!q) return;
-  const s = S.data.stocks.find(x => x.code === q || x.name === q) || S.data.stocks.find(x => x.name.includes(q)) || (/^\d{6}$/.test(q) ? { code: q, name: q } : null);
+  const s = S.data.stocks.find(x => x.code === q || x.name === q) || (typeof findStocks === 'function' ? findStocks(q)[0] : S.data.stocks.find(x => x.name.includes(q))) || (/^\d{6}$/.test(q) ? { code: q, name: q } : null);
   if (!s) { $('#rplInfo').innerHTML = `<p class="hint">「${esc(q)}」 종목을 찾지 못했어요. 이름이나 6자리 코드를 넣어 주세요.</p>`; return; }
   RPL.code = s.code; RPL.name = s.name; RPL.base = { min: null, day: null }; RPL.src = {};
   $('#rplQ').value = s.name; $('#rplTitle').textContent = `${s.name} (${s.code})`;

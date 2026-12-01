@@ -494,7 +494,7 @@ function exportCSV(rows, name) {
 function initAllTable() { $('#allQ').oninput = renderAll; if ($('#allVol')) $('#allVol').onchange = renderAll; $('#allCsv').onclick = () => exportCSV(allRows(), '전체종목'); }
 function allRows() {
   const q = ($('#allQ').value || '').trim();
-  let rows = S.data.stocks.filter(s => !q || s.name.includes(q) || s.code.includes(q) || (s.sector || '').includes(q));
+  let rows = S.data.stocks.filter(s => !q || stkHit(s, q, s.sector || ''));
   const vf = $('#allVol') ? $('#allVol').value : '';
   if (vf) rows = rows.filter(s => { const f = s._tvf, n = FM.vsig_n ? FM.vsig_n.get(s) : null;
     return vf === 'up' ? f && f.k === 'up' : vf === 'hold' ? f && f.k === 'hold' : vf === 'down' ? f && (f.k === 'down' || f.k === 'dump') : vf === 'good' ? n > 0 : vf === 'bad' ? n < 0 : vf === 'big' ? (s.vol_ratio || 0) >= 2 : true; });

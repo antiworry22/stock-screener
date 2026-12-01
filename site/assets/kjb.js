@@ -253,7 +253,7 @@ function renderKjb() {
   $('#kjMkt').innerHTML = kjbMktHtml(D.mk);
   $('#kjSec').innerHTML = kjbSecHtml(D.secs);
   const f = { mkt: $('#kjFm').value, st: $('#kjFs').value, cap: $('#kjFc').value, sort: $('#kjFo').value, q: ($('#kjQ').value || '').trim() };
-  let L = D.rows.filter(r => (f.mkt === 'all' || r.s.market === f.mkt) && (f.q ? (r.s.name.includes(f.q) || r.s.code.includes(f.q) || String(r.s.sector).includes(f.q)) : r.strong) && (f.st === 'all' || r.state === f.st || (f.st === 'buy' && (r.state === 'pull' || r.state === 'box'))) && (f.cap === 'all' || (f.cap === 'lead' ? r.leadOk >= 2 : f.cap === 'tv' ? r.tvBig >= 1 : true)));
+  let L = D.rows.filter(r => (f.mkt === 'all' || r.s.market === f.mkt) && (f.q ? stkHit(r.s, f.q, r.s.sector || '') : r.strong) && (f.st === 'all' || r.state === f.st || (f.st === 'buy' && (r.state === 'pull' || r.state === 'box'))) && (f.cap === 'all' || (f.cap === 'lead' ? r.leadOk >= 2 : f.cap === 'tv' ? r.tvBig >= 1 : true)));
   const cmp = { capt: (a, b) => b.capt - a.capt, st: (a, b) => b.st - a.st, rs: (a, b) => b.rs20 - a.rs20, tv: (a, b) => b.tvMax - a.tvMax, fin: (a, b) => b.fin - a.fin }[f.sort];
   L = L.sort(cmp);
   const nStrong = D.rows.filter(r => r.strong).length, nPull = D.rows.filter(r => r.strong && r.state === 'pull').length, nLead = D.rows.filter(r => r.strong && r.leadOk >= 2).length;
